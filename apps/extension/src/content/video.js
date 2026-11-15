@@ -9,6 +9,7 @@ import { skipShortVideo } from "./adapters.js";
 
 const CLEAR_FRAMES_TO_SHOW = 2; // لقطات سليمة متتالية قبل الإظهار (الثانية بعد 150ms فقط)
 const CONFIRM_AFTER = 150;
+const MALE_MEMORY = 8000; // رجل مؤكد في المقطع خلال آخر 8 ثوانٍ
 const BASE_INTERVAL = 450; // فحص كامل كل 450 مللي ثانية تقريبًا
 const SCENE_CHECK = 120; // فحص سريع لتغيّر المشهد
 const SCENE_THRESHOLD = 22; // متوسط فرق البكسل (0..255) الذي يُعد مشهدًا جديدًا
@@ -290,6 +291,14 @@ class VideoMonitor {
         const nowT = performance.now();
         const sw = r.analysis.scene?.woman ?? 0;
         if (decision.action !== "show" && (decision.reason === "woman" || decision.reason === "scene-woman")) this.womanAt = nowT;
+        // استمرارية الرجل في المقطع: رجل واثقون منه قبل ثوانٍ، ثم لقطة يميل فيها النموذج «رجل» بثقة ضعيفة
+        // (وجه جانبي أو بعيد) — هو الرجل نفسه غالبًا، لا «شخص غير مؤكد». كان يُغبّش ثانيتين ثم يظهر (وميض وحرارة بلا داعٍ)
+        const ppl = r.analysis.people || [];
+        if (ppl.length && ppl.every((p) => p.gender === "male" && (p.genderScore ?? 0) >= 0.1)) this.maleAt = nowT;
+        if (decision.reason === "uncertain-person" && nowT - (this.maleAt || 0) < MALE_MEMORY && sw < VIDEO_SCENE_WOMAN
+            && ppl.length && ppl.every((p) => p.gender === "male") && nowT - (this.womanAt || 0) > WOMAN_MEMORY) {
+            decision = { action: "show" };
+        }
         if (decision.action === "show" && this.settings.blurAdultWomen && this.settings.level !== "light") {
             const recent = nowT - (this.womanAt || 0) < WOMAN_MEMORY;
             const unsure = (r.analysis.people || []).some((p) => p.gender === "unknown");

@@ -664,7 +664,21 @@ struct ProtectedWeb: UIViewRepresentable {
             m=document.createElement('meta'); m.name='viewport'; m.content='width='+w+', minimum-scale=0.3, user-scalable=yes'; m.dataset.hisnViewport='1'; m.dataset.w=String(w);
             (document.head||document.documentElement).appendChild(m); log('kids viewport fitted '+w);
           }
+          // «Not now / ليس الآن» في نوافذ «جرّب التطبيق»: نضغطه بأنفسنا — أنظف من إخفاء النافذة (الموقع يغلقها ويعيد التمرير)
+          var notNow=/^\s*(not now|ليس الآن|لاحقًا|لاحقا|maybe later|no thanks|لا، شكرًا)\s*$/i;
+          function dismissPromo(){
+            var hit=false;
+            document.querySelectorAll('div,section,p,h2,h3,span').forEach(function(t){
+              if(hit||t.children.length>6||!modal.test(t.textContent||'')||(t.textContent||'').length>220) return;
+              for(var e=t,i=0;e&&i<8;e=e.parentElement,i++){
+                var b=[].slice.call(e.querySelectorAll('button,a,[role="button"],div,span')).find(function(x){ return x.children.length<=1&&notNow.test(x.textContent||''); });
+                if(b){ b.click(); hit=true; window.__hisnPromoClicks=(window.__hisnPromoClicks||0)+1; if(window.__hisnPromoClicks<=3) log('dismissed promo: '+(t.textContent||'').trim().slice(0,40)); return; }
+              }
+            });
+            return hit;
+          }
           function sweep(){
+            if(dismissPromo()) return;
             // توسيع العارض خاص بالرسائل فقط؛ في الريلز يغيّر التخطيط فتقفز الخلاصة
             if(location.hostname.endsWith('instagram.com')&&location.pathname.indexOf('/direct/')===0) fixNarrowViewer();
             fitKids();
@@ -1320,7 +1334,9 @@ struct ProtectedWeb: UIViewRepresentable {
                 webView.load(URLRequest(url: safe))
                 return
             }
-            decisionHandler(.allow)
+            // لا يقفز الرابط إلى التطبيق الأصلي (روابط Universal Links لتيك توك وإنستغرام…): «اسمح دون محاولة فتح التطبيق»
+            // — القيمة نفسها التي يستعملها فايرفوكس للآيفون. الضغط على نتيجة بحث في تيك توك كان يفتح تطبيق تيك توك خارج حصن
+            decisionHandler(WKNavigationActionPolicy(rawValue: WKNavigationActionPolicy.allow.rawValue + 2) ?? .allow)
         }
 
         static var blockedPage: String { blockedPage(streaming: false) }

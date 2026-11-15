@@ -160,8 +160,14 @@ function badge(v, on, label) {
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
     // مقطع بملء الشاشة (تيك توك، الريلز): رأس المنصة (تبويبات «المتابَعون/لك»، البحث) في الأعلى — الشارة تحته لا فوقه
     host.appendChild(b);
-    const vr = v.getBoundingClientRect(), br = b.getBoundingClientRect();
-    if (br.top < 90 && vr.bottom > 300) b.style.top = `${Math.round(12 + 100 - br.top)}px`;
+    // التخطيط قد لا يكون استقر لحظة الإضافة (المقطع يُبنى): نعيد التحقق بعد قليل
+    const place = () => {
+        if (!b.isConnected) return;
+        b.style.top = "12px";
+        const br = b.getBoundingClientRect();
+        if (br.top < 90 && br.top > -40) b.style.top = `${Math.round(12 + 100 - br.top)}px`;
+    };
+    place(); setTimeout(place, 600); setTimeout(place, 2000);
 }
 
 export const _test = { soundLabel, ORIGINAL, isSongLabel };

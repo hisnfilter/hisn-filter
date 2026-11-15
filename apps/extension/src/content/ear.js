@@ -109,9 +109,9 @@ function badge(v, key) {
     };
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
     // مقطع بملء الشاشة (تيك توك، الريلز): رأس المنصة (تبويبات «المتابَعون/لك»، البحث) في الأعلى — الشارة تحته لا فوقه
-    const r = host.getBoundingClientRect();
-    if (r.height > innerHeight * 0.6 && r.top < 90) b.style.top = `${Math.round(Math.max(12, 100 - r.top))}px`;
     host.appendChild(b);
+    const vr = v.getBoundingClientRect(), br = b.getBoundingClientRect();
+    if (br.top < 90 && vr.bottom > 300) b.style.top = `${Math.round(12 + 100 - br.top)}px`;
 }
 
 function diag(text) {

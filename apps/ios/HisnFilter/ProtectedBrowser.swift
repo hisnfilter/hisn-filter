@@ -665,7 +665,7 @@ struct ProtectedWeb: UIViewRepresentable {
             (document.head||document.documentElement).appendChild(m); log('kids viewport fitted '+w);
           }
           // «Not now / ليس الآن» في نوافذ «جرّب التطبيق»: نضغطه بأنفسنا — أنظف من إخفاء النافذة (الموقع يغلقها ويعيد التمرير)
-          var notNow=/^\s*(not now|ليس الآن|لاحقًا|لاحقا|maybe later|no thanks|لا، شكرًا)\s*$/i;
+          var notNow=/^\\s*(not now|ليس الآن|لاحقًا|لاحقا|maybe later|no thanks|لا، شكرًا)\\s*$/i;
           function dismissPromo(){
             var hit=false;
             document.querySelectorAll('div,section,p,h2,h3,span').forEach(function(t){

@@ -90,7 +90,11 @@ final class NativeDetector: @unchecked Sendable {
     private let env: ORTEnv
     private let nude: ORTSession, blaze: ORTSession, faceres: ORTSession, movenet: ORTSession
     /// فهم الصورة كاملة (MobileCLIP-S0): يلتقط ما يفوت نماذج الوجوه والأجسام
-    private let clip: ORTSession?
+    /// يُحمّل بعد جاهزية بقية النماذج وفي الخلفية: تجهيزه أول مرة بعد التثبيت قد يأخذ دقائق (تحويل Core ML)،
+    /// ولا ينبغي أن يبقى المحتوى مغبّشًا طوال ذلك. حتى يجهز يُفحص بالوجوه والأجسام والعري فقط.
+    private var clipSession: ORTSession?
+    private let clipLock = NSLock()
+    private var clip: ORTSession? { clipLock.lock(); defer { clipLock.unlock() }; return clipSession }
     private let sceneText: (emb: [[Float]], woman: [Int], sexual: [Int], covered: [Int], nobody: [Int], scary: [Int], scale: Float)?
     private let lock = NSLock()
     let backend: String
@@ -142,10 +146,25 @@ final class NativeDetector: @unchecked Sendable {
         blaze = try open("native/blazeface.onnx")
         faceres = try open("native/faceres.onnx")
         movenet = try open("native/movenet-multipose.onnx")
-        clip = try? open("native/clip-s0.onnx")
         sceneText = Self.loadScene()
         backend = coreML ? "native:coreml" : "native:cpu"
         HisnLog.write("detector: ready in \(Int((CFAbsoluteTimeGetCurrent() - t0) * 1000))ms (\(timing.joined(separator: ", ")))")
+        // نموذج المشهد بعد الجاهزية، بأولوية منخفضة
+        let clipFile = base.appendingPathComponent("native/clip-s0.onnx").path
+        let useCoreML = coreML
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let t = CFAbsoluteTimeGetCurrent()
+            let s: ORTSession? = {
+                guard let opts = try? ORTSessionOptions() else { return nil }
+                try? opts.setIntraOpNumThreads(2)
+                try? opts.setGraphOptimizationLevel(.all)
+                if useCoreML { _ = OrtSetup.addCoreML(opts, format: "MLProgram") }
+                return try? ORTSession(env: env, modelPath: clipFile, sessionOptions: opts)
+            }()
+            guard let self else { return }
+            self.clipLock.lock(); self.clipSession = s; self.clipLock.unlock()
+            HisnLog.write("detector: scene model \(s == nil ? "failed" : "ready") in \(Int((CFAbsoluteTimeGetCurrent() - t) * 1000))ms")
+        }
     }
 
     private static func loadScene() -> (emb: [[Float]], woman: [Int], sexual: [Int], covered: [Int], nobody: [Int], scary: [Int], scale: Float)? {

@@ -158,6 +158,9 @@ function badge(v, on, label) {
         diag(`songs: user marked not-a-song "${(label || "").slice(0, 60)}"`);
     };
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    // مقطع بملء الشاشة (تيك توك، الريلز): رأس المنصة (تبويبات «المتابَعون/لك»، البحث) في الأعلى — الشارة تحته لا فوقه
+    const r = host.getBoundingClientRect();
+    if (r.height > innerHeight * 0.6 && r.top < 90) b.style.top = `${Math.round(Math.max(12, 100 - r.top))}px`;
     host.appendChild(b);
 }
 

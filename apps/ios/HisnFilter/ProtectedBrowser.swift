@@ -1524,7 +1524,7 @@ enum DebugProbe {
                 }
                 const vis=v.find(x=>{const b=x.getBoundingClientRect(); return b.height>innerHeight*0.5&&b.top<innerHeight*0.5&&b.bottom>innerHeight*0.5;});
                 if(vis&&vis.paused){ vis.muted=true; vis.play().catch(()=>{}); }
-                const st=window.__hisnReels; const sc=document.scrollingElement; st.tops=st.tops||[]; st.tops.push(Math.round(sc.scrollTop));
+                const st=window.__hisnReels; const sc=(()=>{ for(let e=vis?.parentElement;e;e=e.parentElement){ const cs=getComputedStyle(e); if(/(auto|scroll)/.test(cs.overflowY)&&e.scrollHeight>e.clientHeight+50) return e; } return document.scrollingElement; })(); st.tops=st.tops||[]; st.tops.push(Math.round(sc.scrollTop));
                 // «سحبة» واحدة بارتفاع ريل كامل في الدورتين 4 و8 (كما يفعل المستخدم) ثم نراقب: هل يثبت أم يرتدّ؟
                 if((n===4||n===8)&&vis){ sc.scrollTop+=Math.round(vis.getBoundingClientRect().height); st.swipes=(st.swipes||0)+1; }
                 r.reels={jumps:st.jumps,tops:st.tops,swipes:st.swipes||0,muts:st.muts.length,adds:st.adds,removes:st.removes,scroller:st.scroller?st.scroller.tagName+'.'+String(st.scroller.className).slice(0,20):null,scrollTop:Math.round(sc.scrollTop),vis:vis?(vis.getAttribute('data-hisn')||'none')+'@'+Math.round(vis.getBoundingClientRect().top):null};

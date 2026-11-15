@@ -214,8 +214,11 @@ class VideoMonitor {
             // مقطع مؤكد السلامة بلا شبهة: فحص أقل تكرارًا (يخفف الحمل على الجهاز ويُبقي الصفحة سلسة)؛ تغيّر المشهد يفحص فورًا
             // جهاز حار (التطبيق يخبرنا): نبطئ الفحص أكثر — المقطع الجديد يبقى مضبّبًا حتى يُفحص، فالأمان لا يتأثر
             // جهاز من جيل أقدم (iPhone 12 وما قبله): وتيرة أبطأ بمرة ونصف — الحماية نفسها، فقط حكم أول اللقطة يتأخر جزءًا من ثانية
-            const hot = (this.thermal >= 2 ? 2 : 1) * (this.settings.perfTier === "low" ? 1.5 : 1);
-            const interval = (st === "ok" && !this.suspectAt ? BASE_INTERVAL * 2 : BASE_INTERVAL) * hot;
+            // دافئ (fair) ×1.5، حار ×2. ومقطع ثبتت سلامته في 4 فحوص متتالية: كل ~1.8 ثانية بدل ~0.9 —
+            // أي تغيّر في المشهد (لقطة جديدة، دخول شخص) يُفحص فورًا عبر sceneChanged، فالتخفيف لا يفوّت مشهدًا جديدًا
+            const hot = (this.thermal >= 2 ? 2 : this.thermal >= 1 ? 1.5 : 1) * (this.settings.perfTier === "low" ? 1.5 : 1);
+            const settled = st === "ok" && !this.suspectAt;
+            const interval = (settled ? BASE_INTERVAL * (this.clear >= 4 ? 4 : 2) : BASE_INTERVAL) * hot;
             let due = now - this.lastFull > interval;
             if (!due && now - this.lastSceneCheck > SCENE_CHECK) {
                 this.lastSceneCheck = now;

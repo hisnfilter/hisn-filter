@@ -38,8 +38,8 @@ struct HomeView: View {
             // المنصات أولًا (سبب فتح التطبيق)، ثم إعداد الحماية والأدوات تحتها
             Form {
                 gridSection
-                statusSection
                 cleanSection
+                statusSection
                 childSection
             }
             .navigationTitle(tr("فلتر حصن", "Hisn Filter"))
@@ -128,9 +128,9 @@ struct HomeView: View {
         NavigationSplitView {
             List(selection: $pane) {
                 Section {
-                    Label(tr("قائمة التطبيقات", "Apps list"), systemImage: "square.grid.2x2.fill").tag(PadPane.apps)
+                    Label(tr("التطبيقات", "Apps"), systemImage: "square.grid.2x2.fill").tag(PadPane.apps)
                     Label(tr("وضع الطفل", "Child mode"), systemImage: "figure.and.child.holdinghands").tag(PadPane.child)
-                    Label(tr("تنظيف فيديو", "Clean a video"), systemImage: "video.badge.checkmark").tag(PadPane.clean)
+                    Label(tr("تعديلات الفيديو", "Video edits"), systemImage: "video.badge.checkmark").tag(PadPane.clean)
                     if childMode { Label(tr("الألعاب", "Games"), systemImage: "gamecontroller.fill").tag(PadPane.games) }
                     Label(tr("الإعدادات", "Settings"), systemImage: "gearshape").tag(PadPane.settings)
                     Label(tr("المساعدة", "Help"), systemImage: "questionmark.circle").tag(PadPane.help)
@@ -217,7 +217,7 @@ struct HomeView: View {
                         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                     } else {
                         NavigationLink { ScreenTimeGuideView() } label: {
-                            Label(tr("احجبي المواقع الإباحية في الجوال كله", "Block adult sites phone-wide"), systemImage: "shield.lefthalf.filled")
+                            Label(tr("احجب المواقع الإباحية في الجوال كله", "Block adult sites phone-wide"), systemImage: "shield.lefthalf.filled")
                         }
                     }
                     Button { HisnSettings.safariSetupSeen = true; gridVersion += 1; openSafariSettings() } label: {
@@ -247,8 +247,8 @@ struct HomeView: View {
                                 .frame(width: 52, height: 52)
                                 .background(Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 14))
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(tr("تنظيف فيديو", "Clean a video")).font(.headline).foregroundStyle(.white)
-                                Text(tr("أزل الموسيقى أو نقِّ الفيديو كاملًا", "Remove music or fully clean a video"))
+                                Text(tr("تعديلات الفيديو", "Video edits")).font(.headline).foregroundStyle(.white)
+                                Text(tr("الموسيقى والمشاهد", "Music and scenes"))
                                     .font(.footnote).foregroundStyle(.white.opacity(0.85))
                             }
                             Spacer(minLength: 0)
@@ -258,8 +258,20 @@ struct HomeView: View {
                     .listRowBackground(LinearGradient(colors: [Color.brand, Color.brand.opacity(0.8)], startPoint: .leading, endPoint: .trailing))
                     #if !HISN_NO_CLEANUP
                     // ليست في نسخة المتجر الأولى (تُضاف علنًا في تحديث لاحق بعد القبول)
-                    NavigationLink { CleanupView() } label: {
-                        Label(tr("تنظيف الحساب: إلغاء الإعجابات وإعادات النشر القديمة", "Account cleanup: remove old likes and reposts"), systemImage: "sparkles")
+                    NavigationLink { CleanupIntroView() } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "sparkles")
+                                .font(.title2).foregroundStyle(Color.brand)
+                                .frame(width: 52, height: 52)
+                                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(tr("تنظيف الحساب", "Account cleanup")).font(.headline)
+                                Text(CleanupPlan.current.map { $0.homeLine } ?? tr("الإعجابات وإعادة النشر والتعليقات", "Likes, reposts and comments"))
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 6)
                     }
                     #endif
                 }
@@ -283,7 +295,7 @@ struct HomeView: View {
                     })
                     .id(gridVersion)
                 } header: {
-                    Text(tr("قائمة التطبيقات", "Apps list"))
+                    Text(tr("التطبيقات", "Apps")).font(.title3.bold()).foregroundStyle(.primary).textCase(nil)
                 } footer: {
                     Text(tr("تفتح داخل حصن بكل الحماية. اضغط مطولًا على تطبيق فيظهر زر × لحذفه.", "Opens inside Hisn with full protection. Long-press an app to remove it from the list."))
                 }
@@ -414,10 +426,10 @@ struct HomeView: View {
     static func authMessage(_ error: Error) -> String {
         let text = error.localizedDescription.lowercased()
         if text.contains("one application") || text.contains("only one") {
-            return tr("تطبيق آخر على هذا الجوال يستخدم أدوات «مدة استخدام الجهاز» (مثل تطبيق رقابة أبوية). Apple تسمح بتطبيق واحد فقط. أوقفيه أو احذفيه، ثم اضغطي «فعّل الحماية» مرة أخرى.",
+            return tr("تطبيق آخر على هذا الجوال يستخدم أدوات «مدة استخدام الجهاز» (مثل تطبيق رقابة أبوية). Apple تسمح بتطبيق واحد فقط. أوقفه أو احذفيه، ثم اضغط «فعّل الحماية» مرة أخرى.",
                       "Another app on this phone is using Screen Time tools (like a parental-control app). Apple allows only one. Turn it off or delete it, then tap “Turn on protection” again.")
         }
-        return tr("لم تتم الموافقة. حاولي مرة أخرى.", "Permission wasn't given. Please try again.")
+        return tr("لم تتم الموافقة. حاول مرة أخرى.", "Permission wasn't given. Please try again.")
     }
 
     /// يفتح مكان تفعيل إضافة Safari مباشرة إن سمح النظام، وإلا يعرض خطوتين قصيرتين.
@@ -594,10 +606,10 @@ struct AddSiteSheet: View {
                     TextField(tr("اسم التطبيق أو الموقع (مثل: تيك توك)", "App or site name (e.g. TikTok)"), text: $name)
                         .autocorrectionDisabled()
                 } footer: {
-                    Text(tr("اكتبي الاسم فقط واختاري من القائمة — لا يلزم معرفة الرابط.", "Just type the name and pick it — no need to know the address."))
+                    Text(tr("اكتب الاسم فقط واختر من القائمة — لا يلزم معرفة الرابط.", "Just type the name and pick it — no need to know the address."))
                 }
                 if !suggestions.isEmpty {
-                    Section(tr("اختاري", "Pick one")) {
+                    Section(tr("اختر", "Pick one")) {
                         ForEach(suggestions) { s in
                             Button { add(s) } label: {
                                 HStack {
@@ -675,7 +687,7 @@ struct SafariHelpSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text(tr("١. الإعدادات ← التطبيقات ← Safari ← الإضافات ← فلتر حصن: شغّليه.", "1. Settings → Apps → Safari → Extensions → Hisn Filter: turn it on."))
+                    Text(tr("١. الإعدادات ← التطبيقات ← Safari ← الإضافات ← فلتر حصن: شغّله.", "1. Settings → Apps → Safari → Extensions → Hisn Filter: turn it on."))
                     Text(tr("٢. «جميع مواقع الويب» ← «السماح».", "2. “All Websites” → “Allow”."))
                 } footer: {
                     Text(tr("مرة واحدة فقط. بعدها تُحمى المواقع في Safari كما في حصن.", "Only once. After that, sites in Safari are protected like in Hisn."))
@@ -959,7 +971,7 @@ struct AllowedChannelsView: View {
                 }))
             } footer: {
                 Text(channels.isEmpty
-                     ? tr("أضيفي قناة واحدة على الأقل ليعمل الخيار. بدون القائمة يعمل الفلتر العام وحده.", "Add at least one channel for this to take effect. Without the list, only the general filter runs.")
+                     ? tr("أضف قناة واحدة على الأقل ليعمل الخيار. بدون القائمة يعمل الفلتر العام وحده.", "Add at least one channel for this to take effect. Without the list, only the general filter runs.")
                      : tr("لا يظهر في يوتيوب داخل حصن إلا مقاطع هذه القنوات؛ أي مقطع آخر يختفي، ولو فُتح برابط يتوقف مع رسالة للطفل وزر لك للسماح بالقناة بالرمز.",
                           "Only these channels' videos appear on YouTube inside Hisn; anything else disappears, and a direct link stops with a message for the child and a button for you to allow the channel with the code."))
             }
@@ -971,7 +983,7 @@ struct AllowedChannelsView: View {
                     Button(tr("إضافة", "Add")) { guarded(add) }.disabled(text.trimmingCharacters(in: .whitespaces).count < 2)
                 }
             } footer: {
-                Text(tr("الأدق: @المعرّف من رابط القناة (مثل @spacetoon). الاسم وحده يكفي غالبًا. وأسرع طريق: افتحي أي مقطع من القناة داخل حصن واضغطي «السماح بهذه القناة».",
+                Text(tr("الأدق: @المعرّف من رابط القناة (مثل @spacetoon). الاسم وحده يكفي غالبًا. وأسرع طريق: افتح أي مقطع من القناة داخل حصن واضغط «السماح بهذه القناة».",
                         "Most precise: the @handle from the channel link (e.g. @spacetoon). The name alone usually works. Fastest: open any video of the channel inside Hisn and tap “Allow this channel”."))
             }
             Section(tr("القائمة", "List") + " (\(channels.count))") {

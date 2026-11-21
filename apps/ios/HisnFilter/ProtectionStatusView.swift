@@ -57,7 +57,7 @@ struct ProtectionStatusView: View {
                 Section(tr("طبقات الحماية", "Protection layers")) {
                     switch engine {
                     case "ready": row("checkmark.circle.fill", .green, tr("الصور والمقاطع: تعمل", "Images & videos: working"), nil)
-                    case "failed": row("xmark.octagon.fill", .red, tr("الصور والمقاطع: المحرك متعذّر — كل شيء يبقى مغطى", "Images & videos: engine failed — everything stays covered"), tr("افتحي «الإعدادات ← فحص الحماية».", "Open Settings → Protection check."))
+                    case "failed": row("xmark.octagon.fill", .red, tr("الصور والمقاطع: المحرك متعذّر — كل شيء يبقى مغطى", "Images & videos: engine failed — everything stays covered"), tr("افتح «الإعدادات ← فحص الحماية».", "Open Settings → Protection check."))
                     default: row("hourglass", .secondary, tr("الصور والمقاطع: يُحمّل المحرك…", "Images & videos: engine loading…"), tr("حتى يجهز يبقى المحتوى مغبّشًا.", "Until ready, content stays blurred."))
                     }
                     row("text.badge.checkmark", .green, tr("النصوص والألفاظ: تعمل", "Text & words: working"), nil)

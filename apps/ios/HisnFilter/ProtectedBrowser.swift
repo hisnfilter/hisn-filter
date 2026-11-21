@@ -301,6 +301,7 @@ struct ProtectedBrowserView: View {
     @State private var pageErrors = 0
     private var needsAttention: Bool { pageErrors > 0 || NativeDetector.state == "failed" }
     @ObservedObject private var cleanup = CleanupState.shared
+    @State private var now = Date()
 
     /// شريط أداة تنظيف الحساب: العدّاد والحالة وزر الإيقاف
     private var cleanupBar: some View {
@@ -312,10 +313,17 @@ struct ProtectedBrowserView: View {
                 Text(cleanupSub).font(.caption2).foregroundStyle(.secondary)
             }
             Spacer()
-            if cleanup.phase == "paused" {
+            if cleanup.phase == "paused" && CleanupPlan.current == nil {
                 Button(tr("متابعة الآن", "Continue now")) { cleanup.resumeAfterBreak(nav.web) }.font(.caption).buttonStyle(.borderedProminent).tint(Color.brand)
             }
-            Button(tr("إيقاف", "Stop"), role: .destructive) { cleanup.stop(nav.web) }.font(.caption)
+            if cleanup.night && !cleanup.dim && cleanup.active {
+                Button(tr("تعتيم", "Dim")) { cleanup.setDim(true) }.font(.caption).buttonStyle(.borderedProminent).tint(Color.brand)
+            }
+            if cleanup.active {
+                Button(tr("إيقاف", "Stop"), role: .destructive) { if CleanupPlan.current != nil { cleanup.endSession(nav.web, as: "session-done") } else { cleanup.stop(nav.web) } }.font(.caption)
+            } else {
+                Button(tr("تم", "Done")) { cleanup.task = nil; dismiss() }.font(.caption.weight(.semibold))
+            }
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
         .background(.regularMaterial)
@@ -323,6 +331,10 @@ struct ProtectedBrowserView: View {
     private var cleanupTitle: String {
         let what = cleanup.task?.kind == "likes" ? tr("إعجاب", "likes") : cleanup.task?.kind == "subs" ? tr("اشتراك", "subscriptions") : cleanup.task?.kind == "comments" ? tr("تعليق", "comments") : cleanup.task?.kind == "posts" ? tr("منشور", "posts") : tr("إعادة نشر", "reposts")
         switch cleanup.phase {
+        case "session-done": return tr("انتهت الجلسة ✓ أُزيل \(cleanup.done)", "Session done ✓ \(cleanup.done) removed")
+        case "night-over": return tr("انتهى وضع الليل ✓ أُزيل \(cleanup.done)", "Night mode over ✓ \(cleanup.done) removed")
+        case "cooling": return tr("توقف مؤقت: الجوال دافئ", "Paused: the phone is warm")
+        case "unplugged": return tr("توقف مؤقت: الشاحن مفصول", "Paused: charger unplugged")
         case "paused": return tr("استراحة ربع ساعة — أُلغي \(cleanup.done) \(what)", "15-min break — \(cleanup.done) \(what) removed")
         case "finished": return tr("انتهى ✅ أُلغي \(cleanup.done) \(what)", "Done ✅ \(cleanup.done) \(what) removed")
         case "error": return tr("توقف: \(cleanup.note)", "Stopped: \(cleanup.note)")
@@ -330,11 +342,19 @@ struct ProtectedBrowserView: View {
         }
     }
     private var cleanupSub: String {
+        if cleanup.phase == "session-done" || cleanup.phase == "night-over" {
+            return CleanupPlan.current.map { $0.finished ? tr("انتهت الخطة", "Plan finished") : $0.homeLine } ?? ""
+        }
+        if cleanup.phase == "cooling" { return tr("نكمل تلقائيًا بعد ما يبرد", "We continue automatically once it cools") }
+        if let d = cleanup.deadline, cleanup.active {
+            let left = max(0, Int(d.timeIntervalSince(now)))
+            return tr("باقي \(left / 60):\(String(format: "%02d", left % 60)) · أبقِ حصن مفتوحًا", "\(left / 60):\(String(format: "%02d", left % 60)) left · keep Hisn open")
+        }
         switch cleanup.phase {
-        case "paused": return tr("سنذكّرك بإشعار؛ أو تابعي الآن", "We'll remind you; or continue now")
-        case "error": return tr("ربما تغيّرت الصفحة — أبلغينا", "The page may have changed — tell us")
+        case "paused": return tr("سنذكّرك بإشعار؛ أو تابع الآن", "We'll remind you; or continue now")
+        case "error": return tr("ربما تغيّرت الصفحة — أبلغنا", "The page may have changed — tell us")
         case "finished": return tr("لم يبقَ شيء في هذه القائمة", "Nothing left in this list")
-        default: return tr("أبقي الصفحة مفتوحة", "Keep the page open")
+        default: return tr("أبقِ الصفحة مفتوحة", "Keep the page open")
         }
     }
 
@@ -348,13 +368,18 @@ struct ProtectedBrowserView: View {
             if engineState == "loading" { infoBar("hourglass", tr("حصن يجهّز الحماية… المحتوى مغبّش حتى يجهز (ثوانٍ).", "Hisn is getting protection ready… content stays blurred for a few seconds."), nil) }
             // أول فتح لكل منصة: تسجيل الدخول داخل حصن مرة واحدة
             if showLoginHint {
-                infoBar("person.badge.key", tr("سجّلي دخولك مرة واحدة داخل حصن بحسابك نفسه — كلمة السر تذهب للموقع مباشرة ولا يراها حصن، ويبقى الدخول محفوظًا.", "Sign in once inside Hisn with your usual account — your password goes straight to the site, Hisn never sees it, and you stay signed in."), {
+                infoBar("person.badge.key", tr("سجّل دخولك مرة واحدة داخل حصن بحسابك نفسه — كلمة السر تذهب للموقع مباشرة ولا يراها حصن، ويبقى الدخول محفوظًا.", "Sign in once inside Hisn with your usual account — your password goes straight to the site, Hisn never sees it, and you stay signed in."), {
                     HisnSettings.loginHintSeen = HisnSettings.loginHintSeen + [platform.id]
                     showLoginHint = false
                 })
             }
             bottomBar
         }
+        // وضع الليل: شاشة سوداء فوق الصفحة (الصفحة تعمل تحتها)
+        .overlay { if cleanup.dim && platform.id == cleanup.task?.platform { CleanupNightDim() } }
+        .statusBarHidden(cleanup.dim && platform.id == cleanup.task?.platform)
+        // الخروج من الصفحة أثناء جلسة: نوقف ونحفظ ما أُنجز
+        .onDisappear { if cleanup.active, platform.id == cleanup.task?.platform, CleanupPlan.current != nil { cleanup.endSession(nav.web, as: "session-done") } }
         .onAppear {
             showLoginHint = !platform.free && !platform.custom && !HisnSettings.loginHintSeen.contains(platform.id)
             engineState = NativeDetector.state
@@ -364,7 +389,9 @@ struct ProtectedBrowserView: View {
         }
         // أداة تنظيف الحساب: كل 3 ثوانٍ نتأكد أن السكربت يعمل (بعد تنقّل الصفحة يُعاد تشغيله)
         .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
-            guard cleanup.active, cleanup.phase != "paused", platform.id == cleanup.task?.platform, let web = nav.web else { return }
+            now = Date()
+            if platform.id == cleanup.task?.platform { cleanup.tick(nav.web) }
+            guard cleanup.canRun, platform.id == cleanup.task?.platform, let web = nav.web else { return }
             web.evaluateJavaScript("globalThis.__hisnCleanupState ? globalThis.__hisnCleanupState().running : null", in: nil, in: .defaultClient) { r in
                 if case .success(let v) = r, let running = v as? Bool, !running { cleanup.kick(web) }
             }

@@ -86,7 +86,7 @@ struct TourView: View {
             .indexViewStyle(.page(backgroundDisplayMode: .always))
 
             HStack {
-                Button(tr("تخطّي", "Skip")) { finish() }.foregroundStyle(.secondary)
+                Button(tr("تخطَّ", "Skip")) { finish() }.foregroundStyle(.secondary)
                 Spacer()
                 Button(page == cards.count - 1 ? tr("ابدأ", "Start") : tr("التالي", "Next")) {
                     if page < cards.count - 1 { withAnimation { page += 1 } } else { finish() }

@@ -14,23 +14,96 @@ final class CleanupState: ObservableObject {
     @Published var batchDone = 0
     @Published var note = ""
     @Published var pausedAt: Date?
-    var active: Bool { task != nil && phase != "finished" && phase != "stopped" && phase != "error" }
+    /// جلسة الخطة: موعد انتهائها، وقائمة الأنواع التالية، ووضع الليل
+    @Published var deadline: Date?
+    @Published var night = false
+    @Published var dim = false
+    var queue: [String] = []
+    private var baseRemoved = 0
+    private var savedBrightness: CGFloat?
+    var active: Bool { task != nil && !["finished", "stopped", "error", "session-done", "night-over"].contains(phase) }
+    /// السكربت يُشغَّل فقط في هاتين الحالتين (لا أثناء الاستراحة أو التبريد أو انفصال الشاحن)
+    var canRun: Bool { task != nil && (phase == "started" || phase == "progress") }
     static let notifyID = "hisn.cleanup.resume"
 
     func start(_ t: Task) {
         task = t; phase = "started"; done = 0; batchDone = 0; note = ""; pausedAt = nil
+        deadline = nil; night = false; dim = false; queue = []; baseRemoved = 0
         HisnLog.write("cleanup: start \(t.platform)/\(t.kind) batch=\(t.batch) dry=\(t.dryRun)")
     }
-    func stopAll() { phase = "stopped"; task = nil }
+    func stopAll() { phase = "stopped"; task = nil; endKeepAwake() }
+
+    /// بدء جلسة من خطة «تنظيف الحساب»: الأنواع بالترتيب، ومدة الجلسة أو وضع الليل
+    func startSession(_ plan: CleanupPlan) {
+        guard let first = plan.kinds.first else { return }
+        let user = plan.platform == "tiktok" ? HisnSettings.ttUsername : HisnSettings.igUsername
+        start(.init(platform: plan.platform, kind: first, batch: plan.mode == "night" ? 200 : 300, username: user, dryRun: false))
+        queue = Array(plan.kinds.dropFirst())
+        baseRemoved = plan.removed
+        night = plan.mode == "night"
+        dim = night
+        deadline = night ? nil : Date().addingTimeInterval(15 * 60)
+        UIApplication.shared.isIdleTimerDisabled = true
+        if night { setDim(true) }
+        HisnLog.write("cleanup: session \(plan.mode) kinds=\(plan.kinds)")
+    }
+
+    /// يُستدعى كل 3 ثوانٍ من المتصفح: انتهاء الوقت، الحرارة، الشاحن، نافذة الليل، والاستئناف بعد استراحة الليل
+    func tick(_ web: WKWebView?) {
+        guard task != nil, CleanupPlan.current != nil else { return }
+        let thermal = ProcessInfo.processInfo.thermalState
+        if let d = deadline, Date() >= d, active { endSession(web, as: "session-done"); return }
+        if night {
+            let h = Calendar.current.component(.hour, from: Date())
+            if h >= 5 && h < 21 && active { endSession(web, as: "night-over"); return }
+            UIDevice.current.isBatteryMonitoringEnabled = true
+            let unplugged = UIDevice.current.batteryState == .unplugged
+            if CleanupPlan.current?.nightChargingOnly == true && unplugged && canRun { halt(web, as: "unplugged"); return }
+            if phase == "unplugged" && !unplugged { phase = "started"; return }
+            if phase == "paused", let p = pausedAt, Date().timeIntervalSince(p) > 15 * 60 { resumeAfterBreak(web); return }
+        }
+        if thermal.rawValue >= ProcessInfo.ThermalState.serious.rawValue && canRun { halt(web, as: "cooling"); return }
+        if phase == "cooling" && thermal.rawValue <= ProcessInfo.ThermalState.fair.rawValue { phase = "started" }
+    }
+    private func halt(_ web: WKWebView?, as p: String) {
+        web?.evaluateJavaScript("globalThis.__hisnCleanupStop && globalThis.__hisnCleanupStop()", in: nil, in: .defaultClient) { _ in }
+        phase = p; HisnLog.write("cleanup: halt \(p)")
+    }
+    func endSession(_ web: WKWebView?, as p: String) {
+        web?.evaluateJavaScript("globalThis.__hisnCleanupStop && globalThis.__hisnCleanupStop()", in: nil, in: .defaultClient) { _ in }
+        phase = p
+        if var plan = CleanupPlan.current { plan.sessions += 1; plan.removed = baseRemoved + done; plan.lastSession = Date(); CleanupPlan.current = plan; plan.scheduleReminders() }
+        endKeepAwake()
+        HisnLog.write("cleanup: session end \(p) done=\(done)")
+    }
+    func setDim(_ on: Bool) {
+        dim = on
+        if on { if savedBrightness == nil { savedBrightness = UIScreen.main.brightness }; UIScreen.main.brightness = 0.02 }
+        else if let b = savedBrightness { UIScreen.main.brightness = b; savedBrightness = nil }
+    }
+    private func endKeepAwake() { UIApplication.shared.isIdleTimerDisabled = false; setDim(false); deadline = nil }
 
     /// رسالة تقدم من سكربت الصفحة
     func receive(_ m: [String: Any]) {
         let st = m["state"] as? String ?? ""
+        // إيقاف طلبناه نحن (انتهاء الجلسة، التبريد، الشاحن): نبقي حالتنا كما هي
+        if st == "stopped" && ["cooling", "unplugged", "session-done", "night-over"].contains(phase) { return }
         phase = st
         done = m["done"] as? Int ?? done
         batchDone = m["batchDone"] as? Int ?? batchDone
         note = m["note"] as? String ?? ""
-        if st == "paused" { pausedAt = Date(); scheduleReminder() }
+        if var plan = CleanupPlan.current, task != nil { plan.removed = baseRemoved + done; CleanupPlan.current = plan }
+        if st == "paused" {
+            pausedAt = Date()
+            if CleanupPlan.current == nil { scheduleReminder() }
+            else if !night { endSession(nil, as: "session-done") }
+        }
+        if st == "finished", CleanupPlan.current != nil {
+            if let next = queue.first { queue.removeFirst(); task?.kind = next; phase = "started"; batchDone = 0; HisnLog.write("cleanup: next kind \(next)"); return }
+            if var plan = CleanupPlan.current { plan.finished = true; plan.removed = baseRemoved + done; plan.sessions += 1; CleanupPlan.current = plan; plan.cancelReminders() }
+            endKeepAwake()
+        }
+        if st == "error" || st == "stopped" { endKeepAwake() }
         if st == "finished" || st == "error" || st == "stopped" { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.notifyID]) }
         HisnLog.write("cleanup: \(st) done=\(done) \(note)")
     }
@@ -43,15 +116,15 @@ final class CleanupState: ObservableObject {
         center.removePendingNotificationRequests(withIdentifiers: [Self.notifyID])
         let c = UNMutableNotificationContent()
         let what = t.kind == "likes" ? tr("إعجاب", "likes") : t.kind == "subs" ? tr("اشتراك", "subscriptions") : t.kind == "comments" ? tr("تعليق", "comments") : t.kind == "posts" ? tr("منشور", "posts") : tr("إعادة نشر", "reposts")
-        c.title = tr("أحسنتِ — أُلغي \(done) \(what) ✅", "Well done — \(done) \(what) removed ✅")
-        c.body = tr("انتهت الاستراحة. افتحي حصن للمتابعة من حيث توقفنا.", "Break is over. Open Hisn to continue where we stopped.")
+        c.title = tr("أحسنت — أُلغي \(done) \(what) ✅", "Well done — \(done) \(what) removed ✅")
+        c.body = tr("انتهت الاستراحة. افتح حصن للمتابعة من حيث توقفنا.", "Break is over. Open Hisn to continue where we stopped.")
         c.sound = .default
         center.add(UNNotificationRequest(identifier: Self.notifyID, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 15 * 60, repeats: false)))
     }
 
     /// أمر البدء/المتابعة لسكربت الصفحة (في عالم حصن المعزول)
     func kick(_ web: WKWebView?) {
-        guard let web, let t = task, active, phase != "paused" else { return }
+        guard let web, let t = task, canRun else { return }
         let opts: [String: Any] = ["platform": t.platform, "kind": t.kind, "batch": t.batch, "username": t.username, "dryRun": t.dryRun, "done": done, "batchDone": batchDone]
         guard let data = try? JSONSerialization.data(withJSONObject: opts), let json = String(data: data, encoding: .utf8) else { return }
         web.evaluateJavaScript("globalThis.__hisnCleanup && globalThis.__hisnCleanup(\(json))", in: nil, in: .defaultClient) { r in
@@ -78,7 +151,7 @@ struct CleanupView: View {
     var body: some View {
         Form {
             Section {
-                Text(tr("تحذف من حسابك أنتِ، داخل متصفح حصن، ما تراكم من إعجابات وإعادات نشر لمقاطع لم تعودي تريدينها — كأنك تضغطين بيدك لكن بلا تعب. لا كلمات سر، ولا شيء يخرج من الجهاز.",
+                Text(tr("تحذف من حسابك أنتِ، داخل متصفح حصن، ما تراكم من إعجابات وإعادات نشر لمقاطع لم تعود تريدها — كأنك تضغط بيدك لكن بلا تعب. لا كلمات سر، ولا شيء يخرج من الجهاز.",
                         "Removes, from your own account inside Hisn's browser, the likes and reposts you no longer want — as if you tapped them yourself, without the effort. No passwords, nothing leaves the device."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
@@ -108,7 +181,7 @@ struct CleanupView: View {
                     TextField(tr("اسم المستخدم في تيك توك (بدون @)", "TikTok username (without @)"), text: $ttUser)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .onChange(of: ttUser) { _, v in HisnSettings.ttUsername = v.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "@", with: "") }
-                    Text(tr("سجّلي الدخول في تيك توك داخل حصن أولًا، واجعلي قائمة الإعجابات ظاهرة لك في ملفك.", "Sign in to TikTok inside Hisn first."))
+                    Text(tr("سجّل الدخول في تيك توك داخل حصن أولًا، واجعل قائمة الإعجابات ظاهرة لك في ملفك.", "Sign in to TikTok inside Hisn first."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Picker(tr("حجم الدفعة", "Batch size"), selection: $batch) {

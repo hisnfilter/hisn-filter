@@ -24,7 +24,7 @@ struct ExceptionsView: View {
                                     Button(tr("اسمح بها", "Allow it")) { guarded { approve(r) } }.buttonStyle(.borderedProminent).tint(Color.brand)
                                 }
                                 if let u = URL(string: r.page), u.scheme == "https" {
-                                    Button(tr("افتحي الصفحة", "Open page")) {
+                                    Button(tr("افتح الصفحة", "Open page")) {
                                         guarded { open = Platform(id: "review-\(r.id)", ar: r.host, en: r.host, url: u, icon: "eye", custom: true) }
                                     }.buttonStyle(.bordered)
                                 }
@@ -34,7 +34,7 @@ struct ExceptionsView: View {
                         }.padding(.vertical, 2)
                     }
                 } header: { Text(tr("طلبات مراجعة من الطفل", "Review requests from the child") + " (\(requests.count))") } footer: {
-                    Text(tr("يطلبها الطفل من نافذة المحتوى المخفي. «اسمح بها» يُظهر تلك الصورة وحدها دائمًا (لا الحساب ولا الموقع). الطلبات محفوظة على هذا الجهاز فقط وتُحذف بعد ١٤ يومًا. «افتحي الصفحة» يفتحها مغطاة كما هي، ويمكنك إظهارها بالرمز.",
+                    Text(tr("يطلبها الطفل من نافذة المحتوى المخفي. «اسمح بها» يُظهر تلك الصورة وحدها دائمًا (لا الحساب ولا الموقع). الطلبات محفوظة على هذا الجهاز فقط وتُحذف بعد ١٤ يومًا. «افتح الصفحة» يفتحها مغطاة كما هي، ويمكنك إظهارها بالرمز.",
                             "The child sends these from the hidden-content popup. “Allow it” always shows that one image only (not the account or site). Requests stay on this device and are deleted after 14 days. “Open page” opens it still covered; you can reveal with the code."))
                 }
             }

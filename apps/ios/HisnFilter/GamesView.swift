@@ -24,19 +24,19 @@ struct GameEntry: Identifiable, Hashable {
 
     static let catalog: [GameEntry] = [
         GameEntry(id: "roblox", name: "Roblox", site: "https://www.roblox.com", parentURL: "https://www.roblox.com/my/account#!/parental-controls", minAge: nil) { u13 in [
-            tr("اربطي حسابك بحساب طفلك: روبلوكس ← الإعدادات ← الرقابة الأبوية ← إضافة والد.", "Link your account to your child's: Roblox → Settings → Parental Controls → Add parent."),
+            tr("اربط حسابك بحساب طفلك: روبلوكس ← الإعدادات ← الرقابة الأبوية ← إضافة والد.", "Link your account to your child's: Roblox → Settings → Parental Controls → Add parent."),
             u13 ? tr("مستوى المحتوى: Minimal.", "Content maturity: Minimal.") : tr("مستوى المحتوى: Mild.", "Content maturity: Mild."),
             u13 ? tr("الدردشة: إيقاف.", "Chat: off.") : tr("الدردشة: الأصدقاء فقط.", "Chat: friends only."),
             tr("حد شهري للشراء، أو صفر.", "A monthly spending limit, or zero."),
-            tr("احظري الألعاب المرعبة بالأسفل: انسخي الاسم ← «الألعاب المحظورة» في إعدادات الوالدين.", "Block the horror games below: copy a name → Blocked experiences in parental controls."),
+            tr("احظر الألعاب المرعبة بالأسفل: انسخ الاسم ← «الألعاب المحظورة» في إعدادات الوالدين.", "Block the horror games below: copy a name → Blocked experiences in parental controls."),
         ] },
         GameEntry(id: "minecraft", name: "Minecraft", site: "https://www.minecraft.net", parentURL: "https://family.microsoft.com", minAge: nil) { _ in [
-            tr("أنشئي حساب الطفل في Microsoft Family واربطيه بحسابك.", "Add the child's account to Microsoft Family."),
-            tr("أوقفي اللعب مع الغرباء والدردشة من إعدادات Xbox للطفل.", "Turn off playing and chatting with strangers in the child's Xbox settings."),
+            tr("أنشئ حساب الطفل في Microsoft Family واربطه بحسابك.", "Add the child's account to Microsoft Family."),
+            tr("أوقف اللعب مع الغرباء والدردشة من إعدادات Xbox للطفل.", "Turn off playing and chatting with strangers in the child's Xbox settings."),
             askToBuy,
         ] },
         GameEntry(id: "fortnite", name: "Fortnite", site: "https://www.fortnite.com", parentURL: "https://www.epicgames.com/account/parental-controls", minAge: 12) { _ in [
-            tr("داخل اللعبة: الإعدادات ← الرقابة الأبوية ← ضعي رمزًا.", "In the game: Settings → Parental Controls → set a PIN."),
+            tr("داخل اللعبة: الإعدادات ← الرقابة الأبوية ← ضع رمزًا.", "In the game: Settings → Parental Controls → set a PIN."),
             tr("الدردشة الصوتية والنصية: إيقاف أو الأصدقاء فقط.", "Voice and text chat: off or friends only."),
             tr("تصفية الألفاظ: تشغيل.", "Mature language filter: on."),
             askToBuy,
@@ -174,13 +174,13 @@ struct GameDetailView: View {
                         }
                     }
                 } else if selection.applicationTokens.isEmpty {
-                    Text(tr("عشان نقدر نقفل \(game.site == nil ? "اللعبة" : game.name) أو نحدد وقتها من هنا، اختاري تطبيقها من قائمة آبل مرة وحدة بس. (آبل ما تسمح لأي تطبيق يعرف التطبيقات إلا بهالطريقة.)",
+                    Text(tr("عشان نقدر نقفل \(game.site == nil ? "اللعبة" : game.name) أو نحدد وقتها من هنا، اختر تطبيقها من قائمة آبل مرة وحدة بس. (آبل ما تسمح لأي تطبيق يعرف التطبيقات إلا بهالطريقة.)",
                             "To lock \(game.site == nil ? "the game" : game.name) or limit its time from here, pick its app once from Apple's list. (Apple only lets apps know other apps this way.)"))
                         .font(.footnote).foregroundStyle(.secondary)
                     Button { picking = true } label: {
-                        Label(tr("اختاري تطبيق \(game.site == nil ? "اللعبة" : game.name) من جوالك", "Pick the \(game.site == nil ? "game" : game.name) app on this phone"), systemImage: "hand.tap")
+                        Label(tr("اختر تطبيق \(game.site == nil ? "اللعبة" : game.name) من جوالك", "Pick the \(game.site == nil ? "game" : game.name) app on this phone"), systemImage: "hand.tap")
                     }
-                    Text(tr("في القائمة: افتحي «الألعاب» أو ابحثي بالاسم، علّمي عليه، ثم «تم».", "In the list: open Games or search by name, tick it, then Done.")).font(.footnote).foregroundStyle(.secondary)
+                    Text(tr("في القائمة: افتح «الألعاب» أو ابحث بالاسم، علّم عليه، ثم «تم».", "In the list: open Games or search by name, tick it, then Done.")).font(.footnote).foregroundStyle(.secondary)
                 } else {
                     if let token = selection.applicationTokens.first { Label(token) }
                     Toggle(tr("مقفلة", "Locked"), isOn: Binding(get: { locked }, set: { on in
@@ -247,7 +247,7 @@ struct GameDetailView: View {
                 } header: {
                     Text(tr("ألعاب مرعبة للحظر", "Horror games to block"))
                 } footer: {
-                    Text(tr("روبلوكس ما يسمح لأي تطبيق يحظر ألعابه بدل الوالدين، فالحظر يكون من إعداداته: انسخي الاسم ← الصقيه في «الألعاب المحظورة» ← احظري، ثم علّمي ✓ هنا عشان تعرفين وش بقي (%d من %d).".replacingOccurrences(of: "%d من %d", with: "\(blockedDone.count) من \(GameEntry.robloxHorror.count)"),
+                    Text(tr("روبلوكس ما يسمح لأي تطبيق يحظر ألعابه بدل الوالدين، فالحظر يكون من إعداداته: انسخ الاسم ← الصقه في «الألعاب المحظورة» ← احظري، ثم علّم ✓ هنا عشان تعرف وش بقي (%d من %d).".replacingOccurrences(of: "%d من %d", with: "\(blockedDone.count) من \(GameEntry.robloxHorror.count)"),
                             "Roblox doesn't let apps block games for parents, so blocking is done in its settings: copy a name → paste it in Blocked experiences → block, then tick ✓ here to track what's left (\(blockedDone.count) of \(GameEntry.robloxHorror.count))."))
                 }
             }

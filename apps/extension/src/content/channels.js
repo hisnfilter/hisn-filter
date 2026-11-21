@@ -173,7 +173,7 @@ function showNotice(ch) {
         if (!(await askPin(innerWidth / 2, innerHeight / 2))) return;
         const r = await allowChannel(ch);
         if (r) { hideNotice(); lastWatch = ""; for (const v of document.querySelectorAll("video")) { try { v.play(); } catch { /* */ } } }
-        else { msg.textContent = "تعذّر الحفظ. أضيفي القناة من إعدادات حصن ← القنوات المسموحة."; }
+        else { msg.textContent = "تعذّر الحفظ. أضف القناة من إعدادات حصن ← القنوات المسموحة."; }
     };
     notice.append(title, msg, back, allow);
     document.documentElement.appendChild(notice);

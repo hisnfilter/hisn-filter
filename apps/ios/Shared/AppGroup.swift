@@ -194,7 +194,7 @@ enum HisnSettings {
         get { d.stringArray(forKey: "addedPlatforms") ?? [] }
         set { d.set(newValue, forKey: "addedPlatforms") }
     }
-    /// المنصات التي عُرضت فيها رسالة «سجّلي دخولك مرة واحدة داخل حصن»
+    /// المنصات التي عُرضت فيها رسالة «سجّل دخولك مرة واحدة داخل حصن»
     static var loginHintSeen: [String] {
         get { d.stringArray(forKey: "loginHintSeen") ?? [] }
         set { d.set(newValue, forKey: "loginHintSeen") }

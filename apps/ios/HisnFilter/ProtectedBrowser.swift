@@ -584,8 +584,17 @@ final class BrowserSessions {
         view.frame = holder.bounds
         holder.addSubview(view)
         warmHolders[key] = holder
+        // التهيئة المسبقة تحمّل الصفحة فقط: لا تشغيل مقاطع خلف الشاشة (كان يسخّن الجوال وهو على الرئيسية)
+        if let w = session(key)?.web { Self.suspend(w) }
         HisnLog.write("sessions: warmed \(key)")
     }
+
+    /// إيقاف كل الوسائط ومنع تشغيلها حتى تعود الصفحة للشاشة (الصفحات الحيّة المخفية لا تستهلك المعالج)
+    static func suspend(_ web: WKWebView) {
+        web.pauseAllMediaPlayback { }
+        web.setAllMediaPlaybackSuspended(true) { }
+    }
+    static func resume(_ web: WKWebView) { web.setAllMediaPlaybackSuspended(false) { } }
     private var warmHolders: [String: UIView] = [:]
     func releaseWarmHolder(_ key: String) { warmHolders.removeValue(forKey: key) }
 }
@@ -624,6 +633,7 @@ struct ProtectedWeb: UIViewRepresentable {
             // جلسة حيّة: نعيد العرض نفسه (الصفحة محمّلة وجاهزة)
             BrowserSessions.shared.touch(key)
             BrowserSessions.shared.releaseWarmHolder(key)
+            BrowserSessions.resume(s.web)
             s.container.removeFromSuperview()
             HisnLog.write("sessions: reused \(key)")
             #if DEBUG
@@ -786,8 +796,13 @@ struct ProtectedWeb: UIViewRepresentable {
         // الجلسات الحيّة تبقى (تُهدم من BrowserSessions عند تجاوز الحد أو تغيّر الهوية)؛ غيرها يُغلق
         if BrowserSessions.shared.contains(container: uiView) {
             // الصفحة الحيّة لا تُسمع صوتًا في الخلفية
-            for case let web as WKWebView in uiView.subviews where web.alpha > 0.5 {
-                web.evaluateJavaScript("document.querySelectorAll('video,audio').forEach(function(v){v.pause()})", in: nil, in: .page) { _ in }
+            // ولا تشغّل المقطع التالي وحدها (تيك توك ويوتيوب يشغّلان تلقائيًا) — نعلّق الوسائط حتى تعود للشاشة
+            let webs = uiView.subviews.compactMap { $0 as? WKWebView }.filter { $0.alpha > 0.5 }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                guard uiView.window == nil else { return }
+                webs.forEach(BrowserSessions.suspend)
+                HisnLog.write("sessions: suspended media (\(webs.count))")
             }
             return
         }

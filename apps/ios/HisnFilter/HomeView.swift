@@ -841,6 +841,20 @@ enum DebugShots {
             }
         }
         try? await Task.sleep(nanoseconds: 1_500_000_000)
+        // -hisnShots cl…: شاشات باب تنظيف الحساب فقط
+        if tag.hasPrefix("cl") {
+            let d = CleanupDraft()
+            await shot("home", HomeView())
+            await shot("intro", NavigationStack { CleanupIntroView() })
+            await shot("what", NavigationStack { CleanupWhatView(draft: d) })
+            await shot("kinds", NavigationStack { CleanupCategoriesView(draft: d) })
+            await shot("plan", NavigationStack { CleanupPlanView(draft: d) })
+            d.mode = "night"
+            await shot("night", NavigationStack { CleanupNightView(draft: d, startExisting: false) })
+            await shot("dim", CleanupNightDim())
+            HisnLog.write("shots: done \(tag)")
+            return
+        }
         await shot("home", HomeView())
         await shot("tour", TourView { })
         await shot("platforms", ScrollView { PlatformGrid(open: .constant(nil), add: {}, remove: { _ in }).padding() })

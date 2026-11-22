@@ -392,7 +392,9 @@ struct CleanupPlanView: View {
                 }
             }
             .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 
     private func start() {

@@ -335,7 +335,7 @@ struct ProtectedBrowserView: View {
         case "night-over": return tr("انتهى وضع الليل ✓ أُزيل \(cleanup.done)", "Night mode over ✓ \(cleanup.done) removed")
         case "cooling": return tr("توقف مؤقت: الجوال دافئ", "Paused: the phone is warm")
         case "unplugged": return tr("توقف مؤقت: الشاحن مفصول", "Paused: charger unplugged")
-        case "paused": return tr("استراحة ربع ساعة — أُلغي \(cleanup.done) \(what)", "15-min break — \(cleanup.done) \(what) removed")
+        case "paused": return tr("استراحة قصيرة — أُلغي \(cleanup.done) \(what)", "Short break — \(cleanup.done) \(what) removed")
         case "finished": return tr("انتهى ✅ أُلغي \(cleanup.done) \(what)", "Done ✅ \(cleanup.done) \(what) removed")
         case "error": return tr("توقف: \(cleanup.note)", "Stopped: \(cleanup.note)")
         default: return tr("تنظيف الحساب: أُلغي \(cleanup.done) \(what)", "Cleanup: \(cleanup.done) \(what) removed")

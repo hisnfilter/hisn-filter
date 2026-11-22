@@ -34,15 +34,16 @@ final class CleanupState: ObservableObject {
     func stopAll() { phase = "stopped"; task = nil; endKeepAwake() }
 
     /// بدء جلسة من خطة «تنظيف الحساب»: الأنواع بالترتيب، ومدة الجلسة أو وضع الليل
-    func startSession(_ plan: CleanupPlan) {
+    func startSession(_ plan: CleanupPlan, batch: Int = 200) {
         guard let first = plan.kinds.first else { return }
         let user = plan.platform == "tiktok" ? HisnSettings.ttUsername : HisnSettings.igUsername
-        start(.init(platform: plan.platform, kind: first, batch: plan.mode == "night" ? 200 : 300, username: user, dryRun: false))
+        start(.init(platform: plan.platform, kind: first, batch: batch, username: user, dryRun: false))
         queue = Array(plan.kinds.dropFirst())
         baseRemoved = plan.removed
         night = plan.mode == "night"
         dim = night
-        deadline = night ? nil : Date().addingTimeInterval(15 * 60)
+        // الجلسة القصيرة: دفعة واحدة (حتى ٢٠٠ عنصر، نحو دقيقتين) أو ٤ دقائق كحد أعلى
+        deadline = night ? nil : Date().addingTimeInterval(4 * 60)
         UIApplication.shared.isIdleTimerDisabled = true
         if night { setDim(true) }
         HisnLog.write("cleanup: session \(plan.mode) kinds=\(plan.kinds)")
@@ -60,7 +61,7 @@ final class CleanupState: ObservableObject {
             let unplugged = UIDevice.current.batteryState == .unplugged
             if CleanupPlan.current?.nightChargingOnly == true && unplugged && canRun { halt(web, as: "unplugged"); return }
             if phase == "unplugged" && !unplugged { phase = "started"; return }
-            if phase == "paused", let p = pausedAt, Date().timeIntervalSince(p) > 15 * 60 { resumeAfterBreak(web); return }
+            if phase == "paused", let p = pausedAt, Date().timeIntervalSince(p) > 30 * 60 { resumeAfterBreak(web); return }
         }
         if thermal.rawValue >= ProcessInfo.ThermalState.serious.rawValue && canRun { halt(web, as: "cooling"); return }
         if phase == "cooling" && thermal.rawValue <= ProcessInfo.ThermalState.fair.rawValue { phase = "started" }
@@ -72,7 +73,7 @@ final class CleanupState: ObservableObject {
     func endSession(_ web: WKWebView?, as p: String) {
         web?.evaluateJavaScript("globalThis.__hisnCleanupStop && globalThis.__hisnCleanupStop()", in: nil, in: .defaultClient) { _ in }
         phase = p
-        if var plan = CleanupPlan.current { plan.sessions += 1; plan.removed = baseRemoved + done; plan.lastSession = Date(); CleanupPlan.current = plan; plan.scheduleReminders() }
+        if var plan = CleanupPlan.current { if !night { plan.countSession() } else { plan.sessions += 1; plan.lastSession = Date() }; plan.removed = baseRemoved + done; CleanupPlan.current = plan; plan.scheduleReminders() }
         endKeepAwake()
         HisnLog.write("cleanup: session end \(p) done=\(done)")
     }

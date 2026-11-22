@@ -2,7 +2,7 @@ import SwiftUI
 import UserNotifications
 
 // باب «تنظيف الحساب»: رحلة واضحة من البداية — شرح، ثم المنصة وماذا نزيل، ثم النوع، ثم الخطة،
-// ثم الجلسات (ربع ساعة يوميًا، أو جلستان، أو وضع الليل)، ثم الملخص. التنفيذ في CleanupState وcleanup.js.
+// ثم الجلسات (قصيرة: دقيقتان حتى ٣ يوميًا، أو وضع الليل)، ثم الملخص. التنفيذ في CleanupState وcleanup.js.
 
 /// خطة التنظيف المحفوظة على الجهاز فقط
 struct CleanupPlan: Codable, Equatable {
@@ -18,6 +18,8 @@ struct CleanupPlan: Codable, Equatable {
     var kept = 0
     var sessions = 0
     var lastSession: Date?
+    var todayDate = ""
+    var todayCount = 0
     var startedAt = Date()
     var finished = false
 
@@ -28,6 +30,26 @@ struct CleanupPlan: Codable, Equatable {
             if let v = newValue, let d = try? JSONEncoder().encode(v) { UserDefaults.standard.set(d, forKey: key) }
             else { UserDefaults.standard.removeObject(forKey: key) }
         }
+    }
+
+    /// جلسات قصيرة: حتى ٣ يوميًا، بينها ساعة على الأقل (حتى لا تعدّها المنصّة نشاطًا آليًا)
+    static let perDay = 3
+    static let gap: TimeInterval = 3600
+    var sessionsToday: Int { todayDate == Self.day(Date()) ? todayCount : 0 }
+    var nextAllowed: Date? {
+        guard let l = lastSession else { return nil }
+        if sessionsToday >= Self.perDay { return Calendar.current.startOfDay(for: Date()).addingTimeInterval(86400) }
+        let n = l.addingTimeInterval(Self.gap)
+        return n > Date() ? n : nil
+    }
+    static func day(_ d: Date) -> String { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.string(from: d) }
+    mutating func countSession() {
+        let t = Self.day(Date())
+        if todayDate != t { todayDate = t; todayCount = 0 }
+        todayCount += 1; sessions += 1; lastSession = Date()
+    }
+    static func clock(_ d: Date) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: Lang.isEnglish ? "en" : "ar"); f.timeStyle = .short; return f.string(from: d)
     }
 
     var platformName: String { CleanupCatalog.platform(platform)?.name ?? platform }
@@ -42,8 +64,9 @@ struct CleanupPlan: Codable, Equatable {
         if finished { return tr("انتهت الخطة — أُزيل \(removed)", "Plan done — \(removed) removed") }
         switch mode {
         case "night": return tr("وضع الليل · أُزيل \(removed) حتى الآن", "Night mode · \(removed) removed so far")
-        case "two": return tr("الجلسة \(min(sessions + 1, 2)) من ٢ · أُزيل \(removed)", "Session \(min(sessions + 1, 2)) of 2 · \(removed) removed")
-        default: return tr("الجلسة القادمة \(timeText) · أُزيل \(removed)", "Next session \(timeText) · \(removed) removed")
+        default:
+            if let n = nextAllowed { return tr("الجلسة القادمة \(Self.clock(n)) · أُزيل \(removed)", "Next session \(Self.clock(n)) · \(removed) removed") }
+            return tr("جلسة دقيقتين جاهزة · أُزيل \(removed)", "A 2-minute session is ready · \(removed) removed")
         }
     }
 
@@ -70,7 +93,13 @@ struct CleanupPlan: Codable, Equatable {
             var dc = DateComponents(); dc.hour = 20; dc.minute = 55
             center.add(UNNotificationRequest(identifier: Self.dailyID, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: true)))
         default:
-            c.title = tr("ربع ساعة لتنظيف حسابك", "Fifteen minutes to clean your account")
+            if let n = nextAllowed, sessionsToday < Self.perDay, Calendar.current.isDateInToday(n) {
+                let c2 = UNMutableNotificationContent(); c2.sound = .default
+                c2.title = tr("جلسة تنظيف جاهزة", "A cleanup session is ready")
+                c2.body = tr("دقيقتان ونكمل. أُزيل \(removed) حتى الآن.", "Two minutes to continue. \(removed) removed so far.")
+                center.add(UNNotificationRequest(identifier: Self.secondID, content: c2, trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(60, n.timeIntervalSinceNow), repeats: false)))
+            }
+            c.title = tr("دقيقتان لتنظيف حسابك", "Two minutes to clean your account")
             c.body = tr("أُزيل \(removed) حتى الآن. افتح حصن لجلسة اليوم.", "\(removed) removed so far. Open Hisn for today's session.")
             var dc = DateComponents(); dc.hour = reminderHour; dc.minute = reminderMinute
             center.add(UNNotificationRequest(identifier: Self.dailyID, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: true)))
@@ -166,7 +195,7 @@ struct CleanupIntroView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text(tr("كيف تمشي الرحلة", "How it works")).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     step(1, tr("تختار", "You choose"), tr("المنصّة، وماذا نزيل", "The platform, and what to remove"))
-                    step(2, tr("نقترح خطة", "We suggest a plan"), tr("ربع ساعة يوميًا، أو جلستان، أو وضع الليل", "15 minutes a day, two sessions, or night mode"))
+                    step(2, tr("نقترح خطة", "We suggest a plan"), tr("جلسات قصيرة (دقيقتان)، أو وضع الليل", "Short 2-minute sessions, or night mode"))
                     step(3, tr("ننظّف", "We clean"), tr("وأنت ترى العدد يتناقص", "And you watch the count go down"))
                 }
                 VStack(alignment: .leading, spacing: 12) {
@@ -202,11 +231,15 @@ struct CleanupIntroView: View {
                             Label(tr("ابدأ وضع الليل", "Start night mode"), systemImage: "moon.fill")
                         }
                     } else {
-                        Button { startSession(p) } label: { Label(tr("ابدأ جلسة ربع ساعة الآن", "Start a 15-minute session now"), systemImage: "play.fill") }
+                        if let n = p.nextAllowed {
+                            Label(tr("الجلسة القادمة \(CleanupPlan.clock(n))", "Next session \(CleanupPlan.clock(n))"), systemImage: "clock").foregroundStyle(.secondary)
+                        } else {
+                            Button { startSession(p) } label: { Label(tr("ابدأ جلسة دقيقتين الآن", "Start a 2-minute session now"), systemImage: "play.fill") }
+                        }
                     }
                 } footer: {
-                    Text(p.mode == "daily" ? tr("التذكير اليومي: \(p.timeText). أبقِ حصن مفتوحًا أثناء الجلسة.", "Daily reminder: \(p.timeText). Keep Hisn open during the session.")
-                         : tr("أبقِ حصن مفتوحًا أثناء الجلسة. لو خرجت نوقف ونكمل من نفس المكان.", "Keep Hisn open during the session. If you leave, we pause and resume from the same spot."))
+                    Text(p.mode == "night" ? tr("أبقِ حصن مفتوحًا والجوال على الشاحن.", "Keep Hisn open with the phone on the charger.")
+                         : tr("جلسات اليوم: \(p.sessionsToday) من \(CleanupPlan.perDay). بين كل جلسة والثانية ساعة حتى لا توقف المنصّة الحساب. التذكير اليومي: \(p.timeText).", "Today's sessions: \(p.sessionsToday) of \(CleanupPlan.perDay). An hour between sessions so the platform doesn't restrict the account. Daily reminder: \(p.timeText)."))
                 }
             }
             Section {
@@ -349,11 +382,10 @@ struct CleanupPlanView: View {
     var body: some View {
         Form {
             Section {
-                option("daily", tr("ربع ساعة يوميًا", "15 minutes a day"), tr("نذكّرك كل يوم في الوقت الذي تختاره حتى ننتهي.", "We remind you every day at the time you choose until we're done."), recommended: true)
+                option("daily", tr("جلسات قصيرة", "Short sessions"), tr("دقيقتان تقريبًا للجلسة، حتى ٣ جلسات يوميًا بينها ساعة. نذكّرك كل يوم حتى ننتهي.", "About two minutes each, up to 3 a day an hour apart. We remind you daily until done."), recommended: true)
                 if draft.mode == "daily" {
                     DatePicker(tr("وقت التذكير", "Reminder time"), selection: $draft.reminder, displayedComponents: .hourAndMinute)
                 }
-                option("two", tr("جلستان قصيرتان", "Two short sessions"), tr("ربع ساعة الآن، وربع ساعة بعد ساعتين. مناسبة للحسابات الصغيرة.", "Fifteen minutes now and fifteen in two hours. Good for small accounts."))
                 option("night", tr("وضع الليل", "Night mode"), tr("من ٩ مساءً إلى ٥ فجرًا والجوال على الشاحن.", "From 9 PM to 5 AM with the phone on the charger."))
             } header: {
                 Text(tr("كيف تحب نكملها؟", "How would you like to do it?"))
@@ -362,7 +394,7 @@ struct CleanupPlanView: View {
             }
             Section {
                 Label {
-                    Text(tr("الشرط الوحيد: يبقى حصن مفتوحًا على الشاشة أثناء الجلسة. لو خرجت نوقف ونكمل من نفس المكان لاحقًا.", "The only condition: Hisn stays open on screen during the session. If you leave, we pause and resume later from the same spot."))
+                    Text(tr("الشرط الوحيد: يبقى حصن مفتوحًا على الشاشة دقيقتين أثناء الجلسة. لو خرجت نوقف ونكمل من نفس المكان لاحقًا.", "The only condition: Hisn stays open on screen for the two minutes of the session. If you leave, we pause and resume later from the same spot."))
                 } icon: { Image(systemName: "exclamationmark.circle").foregroundStyle(.orange) }
                 .font(.footnote)
             }
@@ -433,7 +465,7 @@ struct CleanupNightView: View {
             Section {
                 Button { start() } label: { Text(tr("فهمت، ابدأ الليلة", "Got it, start tonight")).font(.headline).foregroundStyle(Color.brand) }
             } footer: {
-                if !inWindow { Text(tr("الوقت الآن خارج ٩ مساءً – ٥ فجرًا. سنذكّرك الليلة، أو ابدأ جلسة ربع ساعة الآن من صفحة الخطة.", "It's outside 9 PM – 5 AM now. We'll remind you tonight, or start a 15-minute session now from the plan page.")) }
+                if !inWindow { Text(tr("الوقت الآن خارج ٩ مساءً – ٥ فجرًا. سنذكّرك الليلة.", "It's outside 9 PM – 5 AM now. We'll remind you tonight.")) }
             }
         }
         .navigationTitle(tr("وضع الليل", "Night mode"))

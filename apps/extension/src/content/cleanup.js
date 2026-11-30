@@ -136,6 +136,126 @@ async function igLikes({ batch, dryRun }) {
     post("paused", { note: "batch" }); running = false; return "paused";
 }
 
+
+// ===== المرحلة ٢: الفرز حسب النوع — نقرأ حكم فلتر حصن نفسه على صورة كل عنصر في الشبكة =====
+// لا نزيل إلا ما نحن واثقون منه («yes»)؛ ما فيه شك («maybe») يذهب لقائمة «راجعها بنفسك»؛ الباقي يبقى.
+const SEEN_KEY = "hisnCleanupSeen";
+function seenSet() { try { return new Set(JSON.parse(sessionStorage.getItem(SEEN_KEY) || "[]")); } catch { return new Set(); } }
+function saveSeen(set) { try { sessionStorage.setItem(SEEN_KEY, JSON.stringify([...set].slice(-4000))); } catch { /* */ } }
+/** مربع التحديد ← بلاطة العنصر (أقرب أب فيه صورة بحجم معقول) */
+function tileOf(box) {
+    let el = box;
+    for (let i = 0; i < 8 && el; i++) {
+        el = el.parentElement;
+        const im = el?.querySelector("img");
+        if (im && im.getBoundingClientRect().width >= 50) return el;
+    }
+    return null;
+}
+function scoresOf(img) {
+    const m = (img?.dataset?.hisnScene || "").match(/w(\d+)\/s(\d+)\/k(\d+)/);
+    return m ? { w: +m[1], s: +m[2], k: +m[3] } : null;
+}
+/** حكم عنصر لفئات المستخدم: yes | maybe | no | wait (العتبات أولية وتُضبط بالتجربة) */
+export function judgeForCleanup(img, cats) {
+    const st = img?.getAttribute?.("data-hisn");
+    if (!st || st === "pending") return "wait";
+    const sc = scoresOf(img) || { w: 0, s: 0, k: 0 };
+    const hidden = st === "blur" || st === "cover";
+    let best = "no";
+    const up = (v) => { if (v === "yes" || (v === "maybe" && best === "no")) best = v; };
+    if (cats.includes("nudity")) up(sc.s >= 55 || (hidden && img.dataset.hisnReason === "title") ? "yes" : sc.s >= 25 ? "maybe" : "no");
+    if (cats.includes("women")) up(sc.w >= 60 ? "yes" : sc.w >= 30 ? "maybe" : "no");
+    if (cats.includes("occult")) up(sc.k >= 60 ? "yes" : sc.k >= 30 ? "maybe" : "no");
+    if (st === "error") up("maybe");
+    return best;
+}
+function postReview(items) {
+    try { globalThis.webkit?.messageHandlers?.hisn?.postMessage({ type: "hisn:cleanup-review", platform: state.platform, kind: state.kind, items })?.catch?.(() => {}); } catch { /* */ }
+}
+function reasonOf(img, cats) {
+    const sc = scoresOf(img) || { w: 0, s: 0, k: 0 };
+    if (cats.includes("nudity") && sc.s >= 25) return "nudity";
+    if (cats.includes("women") && sc.w >= 30) return "women";
+    if (cats.includes("occult") && sc.k >= 30) return "occult";
+    return "unsure";
+}
+
+async function igLikesFiltered({ batch, dryRun, cats }) {
+    const PAGE = "/your_activity/interactions/likes/";
+    if (!location.pathname.startsWith(PAGE)) { location.href = "https://www.instagram.com" + PAGE; return "navigating"; }
+    const seen = seenSet();
+    let idle = 0;
+    while (running && !stop && state.batchDone < batch) {
+        const sel = findButton(T.select);
+        if (sel) { click(sel); await waitFor(() => findAll(T.checkbox).length, 6000); }
+        if (!findAll(T.checkbox).length) { post("finished", { note: "no-more" }); running = false; return "done"; }
+        // مربعات لم نحكم عليها بعد
+        const fresh = () => findAll(T.checkbox).filter((b) => { const t = tileOf(b); const id = t?.querySelector("a[href]")?.href || t?.querySelector("img")?.src; return id && !seen.has(id); });
+        let boxes = fresh();
+        for (let i = 0; i < 8 && !boxes.length; i++) { window.scrollBy(0, innerHeight * 2); await jitter(900); boxes = fresh(); }
+        if (!boxes.length) { post("finished", { note: "no-more" }); running = false; return "done"; }
+        boxes = boxes.slice(0, 60);
+        // ننتظر أحكام الصور (حتى ١٠ ثوانٍ)، ونمرّر كل بلاطة للشاشة حتى يفحصها حصن
+        for (const b of boxes) { tileOf(b)?.scrollIntoView?.({ block: "center" }); await sleep(60); }
+        await waitFor(() => boxes.every((b) => judgeForCleanup(tileOf(b)?.querySelector("img"), cats) !== "wait"), 10000, 400);
+        const pick = [], review = [];
+        for (const b of boxes) {
+            const t = tileOf(b); const im = t?.querySelector("img");
+            const href = t?.querySelector("a[href]")?.href || ""; const id = href || im?.src;
+            seen.add(id);
+            const v = judgeForCleanup(im, cats);
+            if (v === "yes") pick.push(b);
+            else if (v === "maybe" || v === "wait") review.push({ id, href, src: im?.currentSrc || im?.src || "", reason: reasonOf(im, cats) });
+        }
+        saveSeen(seen);
+        if (review.length) postReview(review);
+        if (!pick.length) { if (++idle > 20) { post("finished", { note: "no-match" }); running = false; return "done"; } continue; }
+        idle = 0;
+        const room = Math.min(pick.length, batch - state.batchDone);
+        for (const b of pick.slice(0, room)) { if (stop) break; click(b); await sleep(90); }
+        await jitter(700);
+        const selected = selectedCount();
+        if (!selected) { fail("select-failed"); return "error"; }
+        if (dryRun) { const c = findButton(T.cancel); if (c) click(c); state.done += selected; state.batchDone += selected; post("progress", { note: "dry-run" }); await jitter(800); continue; }
+        const un = findButton(T.unlike);
+        if (!un) { fail("no-unlike-button"); return "error"; }
+        click(un);
+        const confirm = await waitFor(() => {
+            const want = T.unlike.map(norm);
+            const btns = [...document.querySelectorAll('button, [role="button"]')].filter((x) => x !== un && visible(x) && want.includes(norm(x.textContent)) && !/\(\d+\)/.test(x.textContent || ""));
+            return btns.length ? btns[btns.length - 1] : null;
+        }, 6000);
+        if (!confirm) { fail("no-confirm-dialog"); return "error"; }
+        click(confirm);
+        const ok = await waitFor(() => selectedCount() === 0 && !confirmOpen(), 20000, 400);
+        if (!ok) { fail("unlike-not-applied"); return "error"; }
+        state.done += selected; state.batchDone += selected; post("progress");
+        await jitter(2500);
+    }
+    if (stop) { post("stopped"); running = false; return "stopped"; }
+    post("paused", { note: "batch" }); running = false; return "paused";
+}
+
+// ===== «راجعها بنفسك» ← المستخدم اختار الإزالة: نفتح كل منشور ونلغي إعجابه بزر القلب =====
+const URLQ = "hisnCleanupUrlQueue";
+async function igUnlikeUrls({ urls, batch }) {
+    let q; try { q = JSON.parse(sessionStorage.getItem(URLQ) || "null"); } catch { q = null; }
+    if (!q && urls?.length) q = urls.slice();
+    if (!q?.length) { sessionStorage.removeItem(URLQ); post("finished", { note: "review-done" }); running = false; return "done"; }
+    while (running && !stop && q.length && state.batchDone < batch) {
+        const url = q[0];
+        if (!location.href.startsWith(url.split("?")[0])) { sessionStorage.setItem(URLQ, JSON.stringify(q)); location.href = url; return "navigating"; }
+        const heart = await waitFor(() => [...document.querySelectorAll("svg[aria-label]")].find((sv) => T.unlike.map(norm).includes(norm(sv.getAttribute("aria-label"))) && visible(sv.closest('button, [role="button"]') || sv)), 8000);
+        if (heart) { click(heart.closest('button, [role="button"]') || heart); await jitter(1200); state.done++; state.batchDone++; post("progress", { note: "review" }); }
+        q.shift(); sessionStorage.setItem(URLQ, JSON.stringify(q));
+        await jitter(1500);
+    }
+    if (!q.length) { sessionStorage.removeItem(URLQ); post("finished", { note: "review-done" }); running = false; return "done"; }
+    if (stop) { post("stopped"); running = false; return "stopped"; }
+    post("paused", { note: "batch" }); running = false; return "paused";
+}
+
 // ===== إنستغرام: إعادات النشر (ملفي → Reposts: فتح أول عنصر → زر Repost في شريط الإجراءات → «Delete» إن ظهرت ورقة) =====
 // التحقق الحقيقي: بعد العودة وإعادة التحميل، أول عنصر في الشبكة يجب أن يتغيّر؛ وإلا نتوقف بدل العبث.
 const KEY_LAST = "hisnCleanupLastRepost";
@@ -335,7 +455,12 @@ export function installCleanup() {
         state = { done: opts.done || 0, batchDone: opts.batchDone || 0, kind: opts.kind || "likes", platform: opts.platform || "instagram" };
         const batch = Math.max(1, Math.min(500, opts.batch || 200));
         post("started");
+        // فئات محددة (لا «الكل»): الفرز مدعوم لإعجابات إنستغرام فقط؛ غيرها يُتخطّى بأمان بدل إزالة كل شيء
+        const cats = Array.isArray(opts.categories) && opts.categories.length && !opts.categories.includes("all") ? opts.categories : null;
         try {
+            if (state.kind === "unlike-urls" && state.platform === "instagram") return await igUnlikeUrls({ urls: opts.urls || [], batch });
+            if (cats && state.platform === "instagram" && state.kind === "likes") return await igLikesFiltered({ batch, dryRun: !!opts.dryRun, cats });
+            if (cats) { post("finished", { note: "filter-unsupported" }); running = false; return "skipped"; }
             if (state.platform === "instagram" && state.kind === "likes") return await igLikes({ batch, dryRun: !!opts.dryRun });
             if (state.platform === "instagram" && state.kind === "reposts") return await igReposts({ batch, dryRun: !!opts.dryRun, username: opts.username });
             const o = { batch, dryRun: !!opts.dryRun, username: opts.username };

@@ -7,7 +7,7 @@ import WebKit
 @MainActor
 final class CleanupState: ObservableObject {
     static let shared = CleanupState()
-    struct Task: Equatable { var platform: String; var kind: String; var batch: Int; var username: String; var dryRun: Bool }
+    struct Task: Equatable { var platform: String; var kind: String; var batch: Int; var username: String; var dryRun: Bool; var categories: [String] = []; var urls: [String] = [] }
     @Published var task: Task?
     @Published var phase = "" // started | progress | paused | finished | stopped | error | ""
     @Published var done = 0
@@ -37,7 +37,7 @@ final class CleanupState: ObservableObject {
     func startSession(_ plan: CleanupPlan, batch: Int = 200) {
         guard let first = plan.kinds.first else { return }
         let user = plan.platform == "tiktok" ? HisnSettings.ttUsername : HisnSettings.igUsername
-        start(.init(platform: plan.platform, kind: first, batch: batch, username: user, dryRun: false))
+        start(.init(platform: plan.platform, kind: first, batch: batch, username: user, dryRun: false, categories: plan.categories))
         queue = Array(plan.kinds.dropFirst())
         baseRemoved = plan.removed
         night = plan.mode == "night"
@@ -77,6 +77,27 @@ final class CleanupState: ObservableObject {
         endKeepAwake()
         HisnLog.write("cleanup: session end \(p) done=\(done)")
     }
+    /// عناصر فيها شك من الفرز ← قائمة «راجعها بنفسك» في الخطة
+    func receiveReview(_ m: [String: Any]) {
+        guard var plan = CleanupPlan.current, let items = m["items"] as? [[String: Any]] else { return }
+        let have = Set(plan.review.map(\.id)).union(plan.keptIDs)
+        for i in items {
+            guard let id = i["id"] as? String, !id.isEmpty, !have.contains(id) else { continue }
+            plan.review.append(.init(id: id, href: i["href"] as? String ?? "", src: i["src"] as? String ?? "", reason: i["reason"] as? String ?? "unsure", platform: m["platform"] as? String ?? plan.platform))
+        }
+        if plan.review.count > 600 { plan.review.removeFirst(plan.review.count - 600) }
+        CleanupPlan.current = plan
+        HisnLog.write("cleanup: review +\(items.count) total=\(plan.review.count)")
+    }
+    /// المستخدم اختار إزالة عناصر من «راجعها بنفسك»: جلسة تفتح كل منشور وتلغي إعجابه
+    func startReviewRemoval(_ items: [CleanupPlan.ReviewItem]) {
+        guard let first = items.first else { return }
+        start(.init(platform: first.platform, kind: "unlike-urls", batch: min(200, items.count), username: "", dryRun: false, urls: items.map(\.href).filter { !$0.isEmpty }))
+        if let plan = CleanupPlan.current { baseRemoved = plan.removed }
+        deadline = Date().addingTimeInterval(6 * 60)
+        UIApplication.shared.isIdleTimerDisabled = true
+    }
+
     func setDim(_ on: Bool) {
         dim = on
         if on { if savedBrightness == nil { savedBrightness = UIScreen.main.brightness }; UIScreen.main.brightness = 0.02 }
@@ -99,7 +120,11 @@ final class CleanupState: ObservableObject {
             if CleanupPlan.current == nil { scheduleReminder() }
             else if !night { endSession(nil, as: "session-done") }
         }
-        if st == "finished", CleanupPlan.current != nil {
+        // انتهاء إزالة عناصر «راجعها بنفسك» لا يعني انتهاء الخطة
+        if st == "finished", task?.kind == "unlike-urls" {
+            if var plan = CleanupPlan.current { plan.removed = baseRemoved + done; CleanupPlan.current = plan }
+            endKeepAwake()
+        } else if st == "finished", CleanupPlan.current != nil {
             if let next = queue.first { queue.removeFirst(); task?.kind = next; phase = "started"; batchDone = 0; HisnLog.write("cleanup: next kind \(next)"); return }
             if var plan = CleanupPlan.current { plan.finished = true; plan.removed = baseRemoved + done; plan.sessions += 1; CleanupPlan.current = plan; plan.cancelReminders() }
             endKeepAwake()
@@ -126,7 +151,7 @@ final class CleanupState: ObservableObject {
     /// أمر البدء/المتابعة لسكربت الصفحة (في عالم حصن المعزول)
     func kick(_ web: WKWebView?) {
         guard let web, let t = task, canRun else { return }
-        let opts: [String: Any] = ["platform": t.platform, "kind": t.kind, "batch": t.batch, "username": t.username, "dryRun": t.dryRun, "done": done, "batchDone": batchDone]
+        let opts: [String: Any] = ["platform": t.platform, "kind": t.kind, "batch": t.batch, "username": t.username, "dryRun": t.dryRun, "done": done, "batchDone": batchDone, "categories": t.categories, "urls": t.urls]
         guard let data = try? JSONSerialization.data(withJSONObject: opts), let json = String(data: data, encoding: .utf8) else { return }
         web.evaluateJavaScript("globalThis.__hisnCleanup && globalThis.__hisnCleanup(\(json))", in: nil, in: .defaultClient) { r in
             if case .success(let v) = r, let s = v as? String { HisnLog.write("cleanup: kick → \(s)") }

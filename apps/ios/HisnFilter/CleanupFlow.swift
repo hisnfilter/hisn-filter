@@ -22,6 +22,37 @@ struct CleanupPlan: Codable, Equatable {
     var todayCount = 0
     var startedAt = Date()
     var finished = false
+    /// «راجعها بنفسك»: عناصر فيها شك، لا تُزال إلا بقرار المستخدم
+    struct ReviewItem: Codable, Equatable, Identifiable { var id: String; var href: String; var src: String; var reason: String; var platform: String }
+    var review: [ReviewItem] = []
+    /// ما قرر المستخدم إبقاءه: لا يعود للقائمة في جلسة لاحقة
+    var keptIDs: [String] = []
+
+    init(platform: String, kinds: [String], categories: [String], mode: String) {
+        self.platform = platform; self.kinds = kinds; self.categories = categories; self.mode = mode
+    }
+    /// قراءة متسامحة: خطة محفوظة من إصدار أقدم (بلا حقول جديدة) تبقى صالحة
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        platform = try c.decode(String.self, forKey: .platform)
+        kinds = try c.decode([String].self, forKey: .kinds)
+        categories = (try? c.decodeIfPresent([String].self, forKey: .categories)) ?? ["all"]
+        mode = (try? c.decodeIfPresent(String.self, forKey: .mode)) ?? "daily"
+        reminderHour = (try? c.decodeIfPresent(Int.self, forKey: .reminderHour)) ?? 21
+        reminderMinute = (try? c.decodeIfPresent(Int.self, forKey: .reminderMinute)) ?? 0
+        nightChargingOnly = (try? c.decodeIfPresent(Bool.self, forKey: .nightChargingOnly)) ?? true
+        nightRepeat = (try? c.decodeIfPresent(Bool.self, forKey: .nightRepeat)) ?? true
+        removed = (try? c.decodeIfPresent(Int.self, forKey: .removed)) ?? 0
+        kept = (try? c.decodeIfPresent(Int.self, forKey: .kept)) ?? 0
+        sessions = (try? c.decodeIfPresent(Int.self, forKey: .sessions)) ?? 0
+        lastSession = try? c.decodeIfPresent(Date.self, forKey: .lastSession)
+        todayDate = (try? c.decodeIfPresent(String.self, forKey: .todayDate)) ?? ""
+        todayCount = (try? c.decodeIfPresent(Int.self, forKey: .todayCount)) ?? 0
+        startedAt = (try? c.decodeIfPresent(Date.self, forKey: .startedAt)) ?? Date()
+        finished = (try? c.decodeIfPresent(Bool.self, forKey: .finished)) ?? false
+        review = (try? c.decodeIfPresent([ReviewItem].self, forKey: .review)) ?? []
+        keptIDs = (try? c.decodeIfPresent([String].self, forKey: .keptIDs)) ?? []
+    }
 
     private static let key = "hisnCleanupPlan"
     static var current: CleanupPlan? {
@@ -135,6 +166,16 @@ enum CleanupCatalog {
     /// حذف نهائي لا يُسترجع: يحتاج تأكيد المستخدم
     static func permanent(_ k: String) -> Bool { k == "comments" || k == "posts" }
     struct C: Identifiable { let id: String; let title: String; let sub: String?; let ready: Bool }
+    /// فئات يفرزها المحرك الآن (من حكم فلتر حصن على صورة العنصر)
+    static func sortable(_ id: String, platform: String) -> Bool { platform == "instagram" && ["nudity", "women", "occult"].contains(id) }
+    static func reasonName(_ r: String) -> String {
+        switch r {
+        case "nudity": return tr("قد يكون غير لائق", "May be inappropriate")
+        case "women": return tr("قد تظهر فيه امرأة", "May show a woman")
+        case "occult": return tr("قد يكون سحرًا أو رعبًا", "May be magic or horror")
+        default: return tr("لم نتأكد", "Not sure")
+        }
+    }
     static let categories: [C] = [
         C(id: "all", title: tr("الكل", "Everything"), sub: tr("بداية نظيفة تمامًا", "A completely fresh start"), ready: true),
         C(id: "songs", title: tr("الأغاني والموسيقى", "Songs and music"), sub: tr("نقرأ اسم الصوت أولًا، ونستمع فقط عند الشك", "We read the sound name first and listen only when unsure"), ready: false),
@@ -223,6 +264,13 @@ struct CleanupIntroView: View {
                     Text(p.kinds.map(CleanupCatalog.kindName).joined(separator: "، ")).font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
+            }
+            if !p.review.isEmpty {
+                Section {
+                    NavigationLink { CleanupReviewView { plan = CleanupPlan.current; if plan != nil, CleanupState.shared.task?.kind == "unlike-urls" { session = Platform.builtIn.first { $0.id == CleanupState.shared.task?.platform } } } } label: {
+                        Label(tr("راجعها بنفسك (\(p.review.count))", "Review it yourself (\(p.review.count))"), systemImage: "eye.slash")
+                    }
+                } footer: { Text(tr("عناصر لم نتأكد منها. لا تُزال إلا بقرارك.", "Items we weren't sure about. Nothing is removed without your decision.")) }
             }
             if !p.finished {
                 Section {
@@ -343,8 +391,12 @@ struct CleanupCategoriesView: View {
         Form {
             Section {
                 ForEach(CleanupCatalog.categories) { c in
-                    if c.ready {
-                        Toggle(isOn: Binding(get: { draft.categories.contains(c.id) }, set: { on in if on { draft.categories.insert(c.id) } else { draft.categories.remove(c.id) } })) {
+                    if c.ready || CleanupCatalog.sortable(c.id, platform: draft.platform) {
+                        Toggle(isOn: Binding(get: { draft.categories.contains(c.id) }, set: { on in
+                            // «الكل» لا يجتمع مع غيره
+                            if on { if c.id == "all" { draft.categories = ["all"] } else { draft.categories.remove("all"); draft.categories.insert(c.id) } }
+                            else { draft.categories.remove(c.id) }
+                        })) {
                             row(c)
                         }
                         .tint(Color.brand)
@@ -355,7 +407,9 @@ struct CleanupCategoriesView: View {
             } header: {
                 Text(tr("أي نوع تريد إزالته؟", "What kind do you want to remove?"))
             } footer: {
-                Text(tr("الفرز حسب النوع (الأغاني، غير اللائق…) يصل في التحديث القادم، ومعه قائمة «راجعها بنفسك».", "Sorting by kind (songs, inappropriate…) arrives in the next update, with a “review it yourself” list."))
+                Text(draft.platform == "instagram"
+                     ? tr("نزيل ما نتأكد منه فقط. ما فيه شك نضعه في «راجعها بنفسك» وتقرر أنت. الفرز يعمل على الإعجابات.", "We remove only what we're sure of. Anything uncertain goes to “Review it yourself” for you to decide. Sorting works on likes.")
+                     : tr("الفرز حسب النوع متاح الآن في إنستغرام، ويصل للمنصّات الأخرى لاحقًا.", "Sorting by kind is available on Instagram now, and comes to other platforms later."))
             }
             Section {
                 NavigationLink { CleanupPlanView(draft: draft) } label: { Text(tr("التالي", "Next")).font(.headline).foregroundStyle(Color.brand) }
@@ -519,5 +573,106 @@ struct CleanupNightDim: View {
         case "paused": return tr("استراحة قصيرة حتى لا توقف المنصّة الحساب", "Short break so the platform doesn't restrict the account")
         default: return tr("نتوقف الساعة ٥:٠٠ فجرًا", "We stop at 5:00 AM")
         }
+    }
+}
+
+
+// MARK: - ٦ راجعها بنفسك
+
+struct CleanupReviewView: View {
+    var onStart: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var items = CleanupPlan.current?.review ?? []
+    @State private var keep: Set<String> = []
+    @State private var confirmAll = false
+    private let cols = [GridItem(.adaptive(minimum: 104), spacing: 10)]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(tr("هذه لم نتأكد منها. الصور مغطّاة؛ اضغط على أي واحدة لتبديلها بين «إزالة» و«إبقاء».", "We weren't sure about these. Images are covered; tap any to switch between “Remove” and “Keep”."))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                HStack {
+                    Text(tr("محدد للإزالة: \(removeList.count) من \(items.count)", "Selected to remove: \(removeList.count) of \(items.count)")).font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Button(keep.isEmpty ? tr("أبقِ الكل", "Keep all") : tr("حدد الكل", "Select all")) {
+                        keep = keep.isEmpty ? Set(items.map(\.id)) : []
+                    }.font(.subheadline.weight(.semibold))
+                }
+                LazyVGrid(columns: cols, spacing: 10) {
+                    ForEach(items) { it in tile(it) }
+                }
+            }
+            .padding(16)
+        }
+        .background(Color(.systemGroupedBackground))
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                Button { run(removeList) } label: { primary(tr("أزل المحدد (\(removeList.count))", "Remove selected (\(removeList.count))")) }
+                    .disabled(removeList.isEmpty)
+                Button { confirmAll = true } label: {
+                    Text(tr("نفّذ الكل بلا مراجعة (\(items.count))", "Do all without review (\(items.count))")).font(.headline).foregroundStyle(Color.brand)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.brand, lineWidth: 1.5))
+                }
+                .disabled(items.isEmpty)
+                Button(tr("احفظ قراري (أبقِ غير المحدد)", "Save my choices (keep the unselected)")) { saveKeeps() }
+                    .font(.footnote).disabled(keep.isEmpty)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .background(.bar)
+        }
+        .navigationTitle(tr("راجعها بنفسك", "Review it yourself"))
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(tr("إزالة الإعجاب عن كل الـ\(items.count) بلا مراجعة؟ يمكن إرجاع الإعجاب لاحقًا.", "Remove the like from all \(items.count) without review? Likes can be restored later."), isPresented: $confirmAll, titleVisibility: .visible) {
+            Button(tr("نفّذ الكل", "Do all")) { run(items) }
+        }
+    }
+
+    private var removeList: [CleanupPlan.ReviewItem] { items.filter { !keep.contains($0.id) } }
+
+    private func tile(_ it: CleanupPlan.ReviewItem) -> some View {
+        let removing = !keep.contains(it.id)
+        return Button {
+            if removing { keep.insert(it.id) } else { keep.remove(it.id) }
+        } label: {
+            VStack(spacing: 4) {
+                AsyncImage(url: URL(string: it.src)) { img in img.resizable().scaledToFill() } placeholder: { Color(.systemGray5) }
+                    .frame(height: 96).frame(maxWidth: .infinity)
+                    .blur(radius: 16).clipped()
+                    .overlay(Image(systemName: "eye.slash").foregroundStyle(.white.opacity(0.9)))
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                Text(CleanupCatalog.reasonName(it.reason)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(removing ? tr("إزالة", "Remove") : tr("إبقاء", "Keep"))
+                    .font(.caption.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 2)
+                    .foregroundStyle(removing ? Color.white : Color.primary)
+                    .background(removing ? Color.brand : Color(.systemGray5), in: Capsule())
+            }
+            .padding(6)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(removing ? Color.brand : .clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(CleanupCatalog.reasonName(it.reason) + "، " + (removing ? tr("للإزالة", "to remove") : tr("للإبقاء", "to keep")))
+    }
+
+    private func saveKeeps() {
+        guard var plan = CleanupPlan.current else { return }
+        plan.kept += keep.count
+        plan.keptIDs = Array((plan.keptIDs + keep).suffix(5000))
+        plan.review.removeAll { keep.contains($0.id) }
+        CleanupPlan.current = plan
+        items = plan.review; keep = []
+    }
+    private func run(_ list: [CleanupPlan.ReviewItem]) {
+        guard var plan = CleanupPlan.current, !list.isEmpty else { return }
+        let ids = Set(list.map(\.id))
+        plan.kept += items.filter { !ids.contains($0.id) && keep.contains($0.id) }.count
+        plan.keptIDs = Array((plan.keptIDs + keep.subtracting(ids)).suffix(5000))
+        plan.review.removeAll { ids.contains($0.id) || keep.contains($0.id) }
+        CleanupPlan.current = plan
+        CleanupState.shared.startReviewRemoval(list)
+        dismiss()
+        onStart()
     }
 }

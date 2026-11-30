@@ -941,6 +941,9 @@ struct ProtectedWeb: UIViewRepresentable {
             case "hisn:cleanup-progress":
                 Task { @MainActor in CleanupState.shared.receive(msg) }
                 replyHandler(Self.json(["ok": true]), nil)
+            case "hisn:cleanup-review":
+                Task { @MainActor in CleanupState.shared.receiveReview(msg) }
+                replyHandler(Self.json(["ok": true]), nil)
             case "hisn:activity":
                 // أعداد + عبارات بحث يوتيوب في وضع الطفل (إن سمح الوالد): تُحفظ على الجهاز فقط ١٤ يومًا
                 if HisnSettings.childMode {

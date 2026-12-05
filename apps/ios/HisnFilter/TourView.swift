@@ -27,10 +27,14 @@ struct TourView: View {
             Card(icon: "lock.shield.fill",
                  title: tr("القفل والإعدادات", "Lock & settings"),
                  lines: [tr("ضع رمز قفل من الإعدادات: أي تخفيف للحماية يطلب الرمز.", "Set a lock code in Settings: relaxing any protection asks for the code."),
-                         tr("«التطبيقات المقفلة» تقفل التطبيقات الأصلية (إنستغرام، نتفلكس…) حتى لا تُفتح إلا بالرمز.", "“Locked apps” locks the native apps (Instagram, Netflix…) so they open only with the code.")]),
+                         ProtectionSetup.available
+                            ? tr("«التطبيقات المقفلة» تقفل التطبيقات الأصلية (إنستغرام، نتفلكس…) حتى لا تُفتح إلا بالرمز.", "“Locked apps” locks the native apps (Instagram, Netflix…) so they open only with the code.")
+                            : tr("الرمز يمنع الطفل من تغيير إعدادات حصن أو إيقاف وضع الطفل.", "The code stops a child from changing Hisn's settings or turning off child mode.")]),
             Card(icon: "iphone.and.arrow.forward",
                  title: tr("خارج حصن", "Outside Hisn"),
-                 lines: [tr("«فعّل الحماية»: يحجب المواقع الإباحية في الجهاز كله (سفاري وكروم وأي تطبيق). يطلب الجهاز موافقتك مرة واحدة.", "“Turn on protection” blocks adult sites on the whole device (Safari, Chrome, any app). your device asks once."),
+                 lines: [ProtectionSetup.available
+                            ? tr("«فعّل الحماية»: يحجب المواقع الإباحية في الجهاز كله (سفاري وكروم وأي تطبيق). يطلب الجهاز موافقتك مرة واحدة.", "“Turn on protection” blocks adult sites on the whole device (Safari, Chrome, any app). Your device asks once.")
+                            : tr("«قيود المحتوى» في إعدادات الجهاز تحجب المواقع الإباحية وتمنع التطبيقات غير المناسبة خارج حصن. الشرح خطوة بخطوة في الإعدادات.", "Content Restrictions in Settings block adult sites and unsuitable apps outside Hisn. Step-by-step guide in Settings."),
                          tr("«الحماية في Safari»: تفلتر الصور والمقاطع داخل سفاري نفسه. خطوتان في إعدادات الجهاز، مرة واحدة.", "“Protection in Safari” filters images and videos inside Safari itself. Two steps in Settings, once."),
                          tr("يمكن فعلهما لاحقًا من الإعدادات.", "Both can be done later from Settings.")],
                  setup: true),

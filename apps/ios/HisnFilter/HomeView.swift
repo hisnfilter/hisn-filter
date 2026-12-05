@@ -382,8 +382,8 @@ struct HomeView: View {
                             }
                             .pickerStyle(.segmented)
                             Text(ytRegular
-                                 ? tr("يوتيوب العادي: تُحذف بطاقات الرعب والسحر والكرتون غير اللائق كاملةً من الرئيسية والبحث والمقترحات، ولا Shorts ولا تعليقات ولا تشغيل تلقائي، مع الوضع المقيّد. اقفل تطبيق يوتيوب الأصلي من «التطبيقات المقفلة».",
-                                        "Regular YouTube: horror, magic and inappropriate-cartoon cards are removed entirely from Home, Search and suggestions; no Shorts, comments or autoplay; Restricted Mode on. Lock the native YouTube app under “Locked apps”.")
+                                 ? tr("يوتيوب العادي: تُحذف بطاقات الرعب والسحر والكرتون غير اللائق كاملةً من الرئيسية والبحث والمقترحات، ولا Shorts ولا تعليقات ولا تشغيل تلقائي، مع الوضع المقيّد. اقفل تطبيق يوتيوب الأصلي من \(ProtectionSetup.lockAppsWhere).",
+                                        "Regular YouTube: horror, magic and inappropriate-cartoon cards are removed entirely from Home, Search and suggestions; no Shorts, comments or autoplay; Restricted Mode on. Lock the native YouTube app \(ProtectionSetup.lockAppsWhereEN).")
                                  : tr("يوتيوب كيدز: محتوى منتقى للأطفال من يوتيوب نفسه.", "YouTube Kids: content curated for children by YouTube itself."))
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
@@ -848,7 +848,7 @@ enum DebugShots {
         let lang = AppGroup.defaults.string(forKey: "lang") ?? "ar"
         // ImageRenderer لا يرسم القوائم (Form/NavigationStack)، فنعرض الشاشة في نافذة حقيقية ثم نلتقطها
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { HisnLog.write("shots: no scene"); return }
-        func shot(_ name: String, _ view: some View) async {
+        func shot(_ name: String, _ view: some View, wait: Double = 3) async {
             let host = UIHostingController(rootView: AnyView(view
                 .environment(\.layoutDirection, lang == "en" ? .leftToRight : .rightToLeft)
                 .environment(\.locale, Locale(identifier: lang == "en" ? "en" : "ar"))
@@ -858,7 +858,7 @@ enum DebugShots {
             w.rootViewController = host
             w.windowLevel = .alert + 1
             w.makeKeyAndVisible()
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
             let img = UIGraphicsImageRenderer(bounds: w.bounds).image { _ in w.drawHierarchy(in: w.bounds, afterScreenUpdates: true) }
             w.isHidden = true
             if let png = img.pngData() {
@@ -870,7 +870,7 @@ enum DebugShots {
         // -hisnShots st…: لقطات صفحة المتجر (شاشات التطبيق فقط، بلا محتوى من مواقع أخرى)
         if tag.hasPrefix("st") {
             await shot("1-home", HomeView())
-            await shot("2-video", NavigationStack { CleanVideoView() })
+            await shot("2-video", NavigationStack { CleanVideoView() }, wait: 10)
             await shot("3-settings", NavigationStack { SettingsView() })
             await shot("4-screentime", NavigationStack { ScreenTimeGuideView() })
             await shot("5-games", NavigationStack { GamesView() })
@@ -920,6 +920,9 @@ enum ProtectionSetup {
     static let available = true
     #endif
     static var authorized: Bool { available && AuthorizationCenter.shared.authorizationStatus == .approved }
+    /// أين يقفل الوالد التطبيق الأصلي: من حصن نفسه، أو من إعدادات الجهاز في نسخة بلا الصلاحية
+    static var lockAppsWhere: String { available ? "«التطبيقات المقفلة»" : "«مدة استخدام الجهاز ← حدود التطبيقات» في إعدادات الجهاز" }
+    static var lockAppsWhereEN: String { available ? "under “Locked apps”" : "in Settings → Screen Time → App Limits" }
 
     /// يطلب الصلاحية ويفعّل حجب المواقع في الجوال كله. يُرجع رسالة خطأ إن فشل.
     static func authorize() async -> String? {

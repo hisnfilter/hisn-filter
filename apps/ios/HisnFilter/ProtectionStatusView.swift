@@ -73,7 +73,7 @@ struct ProtectionStatusView: View {
                         row("ear", .secondary, tr("كتم الموسيقى بالسماع: مطفأ", "Muting music by listening: off"), tr("يُفعَّل من الإعدادات ← الصوت.", "Turn on in Settings → Audio."))
                     }
                     row("waveform.badge.minus", .secondary, tr("إزالة الموسيقى مع إبقاء الكلام: غير متاحة أثناء التصفح", "Removing music but keeping speech: not available while browsing"),
-                        tr("متاحة لمقاطعك المحفوظة في «تنظيف فيديو».", "Available for your saved clips in “Clean a video”."))
+                        tr("متاحة لمقاطعك المحفوظة في «تعديلات الفيديو».", "Available for your saved clips in “Video edits”."))
                     if isX { row("checkmark.shield", HisnSettings.protectX ? .green : .secondary, HisnSettings.protectX ? tr("حماية إكس: تعمل", "X protection: working") : tr("حماية إكس: مطفأة", "X protection: off"), nil) }
                     if isReddit { row("checkmark.shield", HisnSettings.protectReddit ? .green : .secondary, HisnSettings.protectReddit ? tr("حماية ريديت: تعمل", "Reddit protection: working") : tr("حماية ريديت: مطفأة", "Reddit protection: off"), nil) }
                 }

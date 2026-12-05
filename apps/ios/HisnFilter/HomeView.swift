@@ -161,7 +161,7 @@ struct HomeView: View {
                             if (!authorized && ProtectionSetup.available) || !HisnSettings.safariSetupSeen { statusSection }
                             gridSection
                         }
-                        .navigationTitle(tr("قائمة التطبيقات", "Apps list"))
+                        .navigationTitle(tr("التطبيقات", "Apps"))
                     case .child:
                         Form { childSection }.navigationTitle(tr("وضع الطفل", "Child mode"))
                     case .clean: CleanVideoView()
@@ -295,7 +295,16 @@ struct HomeView: View {
                     })
                     .id(gridVersion)
                 } header: {
-                    Text(tr("التطبيقات", "Apps")).font(.title3.bold()).foregroundStyle(.primary).textCase(nil)
+                    HStack {
+                        Text(tr("التطبيقات", "Apps")).font(.title3.bold()).foregroundStyle(.primary)
+                        Spacer()
+                        // طمأنة للمستخدم الجديد: الحماية شغالة داخل حصن
+                        if !AppGroup.defaults.bool(forKey: "hisnOff") {
+                            Label(tr("الحماية تعمل", "Protection on"), systemImage: "checkmark.shield.fill")
+                                .font(.footnote.weight(.semibold)).foregroundStyle(Color.green)
+                        }
+                    }
+                    .textCase(nil)
                 } footer: {
                     Text(tr("تفتح داخل حصن بكل الحماية. اضغط مطولًا على تطبيق فيظهر زر × لحذفه.", "Opens inside Hisn with full protection. Long-press an app to remove it from the list."))
                 }
@@ -381,7 +390,7 @@ struct HomeView: View {
                             let apply = { HisnSettings.allowedSitesOnly = on; allowedOnly = on }
                             if on { apply() } else { guarded(apply) }
                         }))
-                        Text(tr("لا يُفتح إلا ما في «قائمة التطبيقات» أعلاه؛ أي رابط آخر يُحجب. تعديل القائمة يطلب الرمز.",
+                        Text(tr("لا يُفتح إلا ما في «التطبيقات» أعلاه؛ أي رابط آخر يُحجب. تعديل القائمة يطلب الرمز.",
                                 "Only what is in the “Apps list” above opens; any other link is blocked. Editing the list asks for the code."))
                             .font(.footnote).foregroundStyle(.secondary)
                         NavigationLink { ActivityView() } label: {
@@ -463,7 +472,12 @@ struct HomeView: View {
                 Label(tr("طفل", "Child"), systemImage: "figure.and.child.holdinghands").tag("child")
             }
         } label: {
-            Label(title, systemImage: icon).labelStyle(.titleAndIcon).font(.subheadline)
+            // الشريط العلوي يعرض الأيقونة وحدها مع Label؛ نكتب الكلمة صراحةً حتى يفهم المستخدم الجديد معناها
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                Text(title).font(.subheadline.weight(.semibold))
+            }
+            .fixedSize()
         }
         .accessibilityLabel(tr("المستخدم: \(title)", "User: \(title)"))
     }

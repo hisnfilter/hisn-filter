@@ -359,6 +359,24 @@ struct ProtectedBrowserView: View {
         }
     }
 
+    /// أسماء ملفات تعريف الجلسة التي تعني أن المستخدم مسجّل دخوله في المنصة
+    private static let sessionCookies: Set<String> = ["sessionid", "SID", "__Secure-3PSID", "SAPISID", "c_user", "auth_token", "reddit_session", "sc-a-session", "__Host-sc-a-auth-session"]
+    private func hideLoginHintIfSignedIn() {
+        guard showLoginHint, let store = nav.web?.configuration.websiteDataStore.httpCookieStore else { return }
+        let host = platform.url.host ?? ""
+        let base = host.split(separator: ".").suffix(2).joined(separator: ".")
+        store.getAllCookies { cookies in
+            let signed = cookies.contains { c in
+                Self.sessionCookies.contains(c.name) && !c.value.isEmpty && (c.domain.hasSuffix(base) || (base == "youtube.com" && c.domain.hasSuffix("google.com")))
+            }
+            guard signed else { return }
+            DispatchQueue.main.async {
+                showLoginHint = false
+                if !HisnSettings.loginHintSeen.contains(platform.id) { HisnSettings.loginHintSeen = HisnSettings.loginHintSeen + [platform.id] }
+            }
+        }
+    }
+
     var body: some View {
         // الموقع فوق، وشريطنا تحته في مساحته الخاصة: لا يغطي أزرار الموقع السفلية (تيك توك وإنستغرام)
         VStack(spacing: 0) {
@@ -384,6 +402,8 @@ struct ProtectedBrowserView: View {
         .onAppear {
             showLoginHint = !platform.free && !platform.custom && !HisnSettings.loginHintSeen.contains(platform.id)
             engineState = NativeDetector.state
+            // المستخدم مسجّل دخوله أصلًا: لا نكرر التلميح (ونعدّه مقروءًا)
+            if showLoginHint { hideLoginHintIfSignedIn(); DispatchQueue.main.asyncAfter(deadline: .now() + 4) { hideLoginHintIfSignedIn() } }
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
             if engineState != NativeDetector.state { engineState = NativeDetector.state }

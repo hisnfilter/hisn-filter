@@ -106,7 +106,10 @@ struct GamesView: View {
                 // بعد الربط: أيقونة التطبيق واسمه الحقيقيان من النظام
                 Label(token).labelStyle(.iconOnly).scaleEffect(1.6).frame(width: 52, height: 52)
             } else if let s = g.site, let u = URL(string: s), let img = icons.image(for: u) {
-                Image(uiImage: img).resizable().scaledToFit().frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 12))
+                // خلفية خفيفة: أيقونات بعض المواقع بيضاء شفافة (روبلوكس) فتختفي على البطاقة البيضاء
+                Image(uiImage: img).resizable().scaledToFit().padding(4).frame(width: 52, height: 52)
+                    .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 12))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
             } else {
                 Image(systemName: "gamecontroller.fill").font(.title).foregroundStyle(Color.brand).frame(width: 52, height: 52)
                     .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))

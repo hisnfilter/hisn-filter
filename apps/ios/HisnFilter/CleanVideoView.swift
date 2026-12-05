@@ -11,7 +11,7 @@ struct CleanVideoView: View {
     var body: some View {
         CleanVideoWeb()
             .ignoresSafeArea(edges: .bottom)
-            .navigationTitle(tr("تنظيف فيديو", "Clean a video"))
+            .navigationTitle(tr("تعديلات الفيديو", "Video edits"))
             .navigationBarTitleDisplayMode(.inline)
             // الشاشة لا تنطفئ أثناء التنظيف (انطفاؤها يوقف العمل)، ونطلب وقتًا إضافيًا إن خرج المستخدم
             .onAppear { UIApplication.shared.isIdleTimerDisabled = true }

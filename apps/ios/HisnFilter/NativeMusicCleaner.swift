@@ -149,7 +149,7 @@ final class NativeMusicJob: ObservableObject {
             // أوقفه النظام (غالبًا لأن الجوال قُفل): يبقى العمل محفوظًا ويكمل عند فتح التطبيق
             let paused = cancelled || e.code == 2
             if !paused { finishJob() }
-            let msg = paused ? tr("توقف مؤقتًا لأن الجوال قُفل. افتح فلتر حصن ويكمل من حيث وقف.", "Paused because the phone locked. Open Hisn Filter and it continues where it stopped.")
+            let msg = paused ? tr("توقف مؤقتًا لأن الجهاز قُفل. افتح فلتر حصن ويكمل من حيث وقف.", "Paused because the phone locked. Open Hisn Filter and it continues where it stopped.")
                 : "\(e.localizedDescription)\n[\(worker.stage) · \(e.domain) \(e.code) · \(worker.diag)]"
             Self.notify(ok: false, name: name, paused: paused)
             onDone?(false, msg)

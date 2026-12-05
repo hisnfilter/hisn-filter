@@ -127,7 +127,7 @@ Removing needs no code (narrows); adding and turning the option off need the cod
            a: tr("إخفاء مقاطع وصور السحر والجن والرعب والهالوين وألعاب الرعب في المنصات والبحث. مفعّلة للجميع، ويمكن إيقافها من الإعدادات (يطلب الرمز إن وُجد).",
                  "Hiding magic, jinn, horror, Halloween and horror-game videos and images on platforms and in search. On for everyone; can be turned off in Settings (asks for the code if set).")),
         QA(g: "audio", q: tr("الموسيقى: ماذا يُكتم وماذا لا؟", "Music: what is muted and what isn't?"),
-           a: tr("في إنستغرام وتيك توك وفيسبوك: يُكتم المقطع بالاسم المكتوب للصوت، وبـ«السماع» أيضًا — التطبيق يسمع أول ثوانيه على الجهاز ويكتمه إن سمع آلات أو موسيقى (الإنشاد والتلاوة والكلام لا تُكتم). في يوتيوب لا يمكن سماع الصوت على الآيفون، فيُكتم ما صنّفه يوتيوب «موسيقى» أو ما يدل عنوانه على أغنية (أغنية، كليب، lyrics…)؛ الموسيقى الخلفية داخل مقطع عادي في يوتيوب لا تُكتم. أي كتم خاطئ تُعيدينه بزر «ليست موسيقى؟». الفيديو المحفوظ تُزال منه الموسيقى ويبقى الكلام عبر «تعديلات الفيديو».",
+           a: tr("في إنستغرام وتيك توك وفيسبوك: يُكتم المقطع بالاسم المكتوب للصوت، وبـ«السماع» أيضًا — التطبيق يسمع أول ثوانيه على الجهاز ويكتمه إن سمع آلات أو موسيقى (الإنشاد والتلاوة والكلام لا تُكتم). في يوتيوب لا يمكن سماع الصوت على الجهاز، فيُكتم ما صنّفه يوتيوب «موسيقى» أو ما يدل عنوانه على أغنية (أغنية، كليب، lyrics…)؛ الموسيقى الخلفية داخل مقطع عادي في يوتيوب لا تُكتم. أي كتم خاطئ تُعيده بزر «ليست موسيقى؟». الفيديو المحفوظ تُزال منه الموسيقى ويبقى الكلام عبر «تعديلات الفيديو».",
                  "On Instagram, TikTok and Facebook a clip is muted by its written sound name and also by listening: the app hears its first seconds on-device and mutes it on instruments or music (nasheed, recitation and speech are not muted). On YouTube the audio cannot be heard on iPhone, so videos YouTube classifies as Music, or whose title indicates a song (song, lyrics, clip…), are muted; background music inside a regular YouTube video is not. A wrong mute is undone with “not music?”. A saved video gets its music removed, keeping speech, via “Video edits”.")),
         QA(g: "issues", q: tr("جاءني تنبيه «جهاز جديد سجّل دخولًا» من إنستغرام أو قوقل. هل هذا اختراق؟", "Instagram or Google warned “a new device signed in”. Was I hacked?"),
            a: tr("لا. المتصفح المحمي يُعدّ جهازًا مستقلًا مثل سفاري، فيصلك التنبيه مرة واحدة عند أول دخول. أجب «نعم، هذا أنا» إن سُئلت.",
@@ -136,7 +136,7 @@ Removing needs no code (narrows); adding and turning the option off need the cod
            a: tr("لا. هو فلتر للمحتوى، لا قفل للجهاز. لحماية جهاز الطفل كاملًا استخدم «مدة استخدام الجهاز» من آبل (مدمجة في وضع الطفل: قفل التطبيقات وحدّ الألعاب).",
                  "No. It is a content filter, not a device lock. For full protection of a child’s device use Apple’s Screen Time (built into child mode: app locks and game limits).")),
         QA(g: "issues", q: tr("لماذا لا يعمل كشف العري؟", "Why isn't nudity detection working?"),
-           a: tr("يحتاج تفعيل «تحذير المحتوى الحساس» من إعدادات آيفون ← الخصوصية والأمن.", "It needs “Sensitive Content Warning” on: iPhone Settings → Privacy & Security.")),
+           a: tr("يحتاج تفعيل «تحذير المحتوى الحساس» من إعدادات آيفون ← الخصوصية والأمن.", "It needs “Sensitive Content Warning” on: Settings → Privacy & Security.")),
         QA(g: "devices", q: tr("هل يعمل على الآيباد والحاسوب؟", "Does it work on iPad and computers?"),
            a: tr("التطبيق يعمل على آيفون وآيباد. وللحاسوب إضافة المتصفح (كروم وفايرفوكس وسفاري).", "The app works on iPhone and iPad. For computers there is the browser extension (Chrome, Firefox, Safari).")),
         QA(g: "issues", q: tr("نسيت رمز القفل.", "I forgot the lock code."),
@@ -190,7 +190,7 @@ struct SecurityView: View {
                         "The protected browser is the system browser itself (Safari’s engine): the same encryption, site isolation and session storage."))
                 Text(tr("كلمات السر لا تمر علينا: عند تسجيل الدخول تذهب الكلمة مباشرة للموقع عبر متصفح النظام، ولا يقرؤها التطبيق ولا يخزنها.",
                         "Passwords never pass through us: at sign-in they go straight to the site via the system browser; the app neither reads nor stores them."))
-                Text(tr("عزل النظام: التطبيق معزول عن باقي الجوال، فلا يصل لصورك أو رسائلك أو تطبيقاتك.",
+                Text(tr("عزل النظام: التطبيق معزول عن باقي الجهاز، فلا يصل لصورك أو رسائلك أو تطبيقاتك.",
                         "System sandbox: the app is isolated from the rest of the phone and cannot reach your photos, messages or other apps."))
                 Text(tr("رمز القفل: تُحفظ بصمته فقط، مع حدّ للمحاولات وتأخير متصاعد.", "Lock code: only its hash is stored, with limited attempts and growing delays."))
                 Text(tr("مفتوح المصدر: يراجعه من يشاء.", "Open source: anyone can review it."))

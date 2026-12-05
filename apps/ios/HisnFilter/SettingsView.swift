@@ -118,14 +118,14 @@ struct SettingsView: View {
 
             Section(tr("الحماية خارج حصن", "Protection outside Hisn")) {
                 if authorized {
-                    Label(tr("الحماية تعمل في الجوال كله", "Protection is on for the whole phone"), systemImage: "checkmark.seal.fill").foregroundStyle(Color.brand)
+                    Label(tr("الحماية تعمل في الجهاز كله", "Protection is on for the whole device"), systemImage: "checkmark.seal.fill").foregroundStyle(Color.brand)
                 } else if !ProtectionSetup.available {
                     NavigationLink { ScreenTimeGuideView() } label: {
-                        Label(tr("قيود المحتوى في الآيفون (حجب المواقع والتطبيقات)", "iPhone content restrictions (sites & apps)"), systemImage: "shield.lefthalf.filled")
+                        Label(tr("قيود المحتوى في الجهاز (حجب المواقع والتطبيقات)", "iPhone content restrictions (sites & apps)"), systemImage: "shield.lefthalf.filled")
                     }
                 } else {
                     Button { Task { if let e = await ProtectionSetup.authorize() { message = e }; authorized = ProtectionSetup.authorized } } label: {
-                        Label(tr("فعّل الحماية (حجب المواقع في الجوال كله)", "Turn on protection (block sites phone-wide)"), systemImage: "shield.lefthalf.filled")
+                        Label(tr("فعّل الحماية (حجب المواقع في الجهاز كله)", "Turn on protection (block sites phone-wide)"), systemImage: "shield.lefthalf.filled")
                     }
                 }
                 Button { HisnSettings.safariSetupSeen = true; ProtectionSetup.openSafariSettings { safariHelp = true } } label: {
@@ -135,7 +135,7 @@ struct SettingsView: View {
 
             if authorized {
                 Section(tr("التطبيقات", "Apps")) {
-                    Toggle(tr("حجب المواقع الإباحية في الجوال كله", "Block adult sites on the whole phone"), isOn: Binding(
+                    Toggle(tr("حجب المواقع الإباحية في الجهاز كله", "Block adult sites on the whole device"), isOn: Binding(
                         get: { systemFilter },
                         set: { v in guarded { systemFilter = v; HisnSettings.systemFilter = v; Shields.applySystem(v) } }
                     ))

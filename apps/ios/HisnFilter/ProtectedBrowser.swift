@@ -333,7 +333,7 @@ struct ProtectedBrowserView: View {
         switch cleanup.phase {
         case "session-done": return tr("انتهت الجلسة ✓ أُزيل \(cleanup.done)", "Session done ✓ \(cleanup.done) removed")
         case "night-over": return tr("انتهى وضع الليل ✓ أُزيل \(cleanup.done)", "Night mode over ✓ \(cleanup.done) removed")
-        case "cooling": return tr("توقف مؤقت: الجوال دافئ", "Paused: the phone is warm")
+        case "cooling": return tr("توقف مؤقت: الجهاز دافئ", "Paused: the phone is warm")
         case "unplugged": return tr("توقف مؤقت: الشاحن مفصول", "Paused: charger unplugged")
         case "paused": return tr("استراحة قصيرة — أُلغي \(cleanup.done) \(what)", "Short break — \(cleanup.done) \(what) removed")
         case "finished": return tr("انتهى ✅ أُلغي \(cleanup.done) \(what)", "Done ✅ \(cleanup.done) \(what) removed")

@@ -120,7 +120,7 @@ struct CleanupPlan: Codable, Equatable {
         case "night":
             guard nightRepeat else { return }
             c.title = tr("وضع الليل جاهز", "Night mode is ready")
-            c.body = tr("ضع الجوال على الشاحن وافتح حصن ليكمل التنظيف وأنت نائم.", "Put the phone on the charger and open Hisn to keep cleaning while you sleep.")
+            c.body = tr("ضع الجهاز على الشاحن وافتح حصن ليكمل التنظيف وأنت نائم.", "Put the phone on the charger and open Hisn to keep cleaning while you sleep.")
             var dc = DateComponents(); dc.hour = 20; dc.minute = 55
             center.add(UNNotificationRequest(identifier: Self.dailyID, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: true)))
         default:
@@ -287,7 +287,7 @@ struct CleanupIntroView: View {
                         }
                     }
                 } footer: {
-                    Text(p.mode == "night" ? tr("أبقِ حصن مفتوحًا والجوال على الشاحن.", "Keep Hisn open with the phone on the charger.")
+                    Text(p.mode == "night" ? tr("أبقِ حصن مفتوحًا والجهاز على الشاحن.", "Keep Hisn open with the phone on the charger.")
                          : tr("جلسات اليوم: \(p.sessionsToday) من \(CleanupPlan.perDay). بين كل جلسة والثانية ساعة حتى لا توقف المنصّة الحساب. التذكير اليومي: \(p.timeText).", "Today's sessions: \(p.sessionsToday) of \(CleanupPlan.perDay). An hour between sessions so the platform doesn't restrict the account. Daily reminder: \(p.timeText)."))
                 }
             }
@@ -362,7 +362,7 @@ struct CleanupWhatView: View {
                     TextField(tr("اسم المستخدم (بدون @)", "Username (without @)"), text: $draft.username)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 } header: { Text(tr("اسم حسابك في \(p_name)", "Your \(p_name) username")) } footer: {
-                    Text(tr("نحتاجه لفتح صفحة ملفك. لا يخرج من جوالك.", "Needed to open your profile page. It never leaves your phone."))
+                    Text(tr("نحتاجه لفتح صفحة ملفك. لا يخرج من جهازك.", "Needed to open your profile page. It never leaves your device."))
                 }
             }
             Section {
@@ -441,7 +441,7 @@ struct CleanupPlanView: View {
                 if draft.mode == "daily" {
                     DatePicker(tr("وقت التذكير", "Reminder time"), selection: $draft.reminder, displayedComponents: .hourAndMinute)
                 }
-                option("night", tr("وضع الليل", "Night mode"), tr("من ٩ مساءً إلى ٥ فجرًا والجوال على الشاحن.", "From 9 PM to 5 AM with the phone on the charger."))
+                option("night", tr("وضع الليل", "Night mode"), tr("من ٩ مساءً إلى ٥ فجرًا والجهاز على الشاحن.", "From 9 PM to 5 AM with the phone on the charger."))
             } header: {
                 Text(tr("كيف تحب نكملها؟", "How would you like to do it?"))
             } footer: {
@@ -516,13 +516,13 @@ struct CleanupNightView: View {
                     Text(tr("ينظّف حصن وأنت نائم. قبل البدء انتبه لهذه النقاط:", "Hisn cleans while you sleep. Before you start, note:")).font(.subheadline).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 6)
-                point("iphone", tr("الجوال يبقى مفتوحًا طوال الليل وحصن على الشاشة، لكن الشاشة معتمة جدًا.", "The phone stays on all night with Hisn on screen, but the screen is very dim."))
+                point("iphone", tr("الجهاز يبقى مفتوحًا طوال الليل وحصن على الشاشة، لكن الشاشة معتمة جدًا.", "The phone stays on all night with Hisn on screen, but the screen is very dim."))
                 point("bolt.fill", tr("ضعه على الشاحن.", "Put it on the charger."))
-                point("thermometer.medium", tr("إذا سخن الجوال نوقف تلقائيًا ونكمل بعد ما يبرد.", "If the phone gets warm we pause and continue once it cools."))
+                point("thermometer.medium", tr("إذا سخن الجهاز نوقف تلقائيًا ونكمل بعد ما يبرد.", "If the phone gets warm we pause and continue once it cools."))
                 point("clock", tr("نتوقف الساعة ٥ فجرًا ونكمل الليلة التالية إن بقي شيء.", "We stop at 5 AM and continue the next night if anything is left."))
             }
             Section {
-                Toggle(tr("أعمل فقط والجوال على الشاحن", "Only while charging"), isOn: $draft.chargingOnly).tint(Color.brand)
+                Toggle(tr("أعمل فقط والجهاز على الشاحن", "Only while charging"), isOn: $draft.chargingOnly).tint(Color.brand)
                 Toggle(tr("ذكّرني كل ليلة حتى ننتهي", "Remind me every night until done"), isOn: $draft.nightRepeat).tint(Color.brand)
             }
             Section {
@@ -577,7 +577,7 @@ struct CleanupNightDim: View {
     }
     private var statusLine: String {
         switch st.phase {
-        case "cooling": return tr("الجوال دافئ — ننتظر حتى يبرد", "Phone is warm — waiting for it to cool")
+        case "cooling": return tr("الجهاز دافئ — ننتظر حتى يبرد", "Phone is warm — waiting for it to cool")
         case "unplugged": return tr("الشاحن مفصول — نكمل عند توصيله", "Charger unplugged — we continue when it's connected")
         case "paused": return tr("استراحة قصيرة حتى لا توقف المنصّة الحساب", "Short break so the platform doesn't restrict the account")
         default: return tr("نتوقف الساعة ٥:٠٠ فجرًا", "We stop at 5:00 AM")

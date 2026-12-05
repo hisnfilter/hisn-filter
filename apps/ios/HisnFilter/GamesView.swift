@@ -19,8 +19,8 @@ struct GameEntry: Identifiable, Hashable {
         GameEntry(id: id, name: tr("لعبة", "Game"), site: nil, parentURL: nil, minAge: nil) { _ in [] }
     }
 
-    static let askToBuy = tr("الشراء بإذن: إعدادات الآيفون ← العائلة ← اسم الطفل ← «اطلب الشراء».",
-                             "Purchases need approval: iPhone Settings → Family → child → Ask to Buy.")
+    static let askToBuy = tr("الشراء بإذن: إعدادات الجهاز ← العائلة ← اسم الطفل ← «اطلب الشراء».",
+                             "Purchases need approval: Settings → Family → child → Ask to Buy.")
 
     static let catalog: [GameEntry] = [
         GameEntry(id: "roblox", name: "Roblox", site: "https://www.roblox.com", parentURL: "https://www.roblox.com/my/account#!/parental-controls", minAge: nil) { u13 in [
@@ -166,7 +166,7 @@ struct GameDetailView: View {
             } else {
             Section {
                 if !ProtectionSetup.available {
-                    Text(tr("لقفل اللعبة أو تحديد وقتها: «مدة استخدام الجهاز ← حدود التطبيقات» في إعدادات الآيفون.", "To lock the game or limit its time: Screen Time → App Limits in iPhone Settings."))
+                    Text(tr("لقفل اللعبة أو تحديد وقتها: «مدة استخدام الجهاز ← حدود التطبيقات» في إعدادات الجهاز.", "To lock the game or limit its time: Screen Time → App Limits in Settings."))
                         .font(.footnote).foregroundStyle(.secondary)
                     NavigationLink(tr("الشرح خطوة بخطوة", "Step-by-step guide")) { ScreenTimeGuideView() }
                 } else if !authorized {

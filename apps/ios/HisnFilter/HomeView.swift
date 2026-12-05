@@ -217,7 +217,7 @@ struct HomeView: View {
                         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                     } else {
                         NavigationLink { ScreenTimeGuideView() } label: {
-                            Label(tr("احجب المواقع الإباحية في الجوال كله", "Block adult sites phone-wide"), systemImage: "shield.lefthalf.filled")
+                            Label(tr("احجب المواقع الإباحية في الجهاز كله", "Block adult sites phone-wide"), systemImage: "shield.lefthalf.filled")
                         }
                     }
                     Button { HisnSettings.safariSetupSeen = true; gridVersion += 1; openSafariSettings() } label: {
@@ -229,9 +229,9 @@ struct HomeView: View {
                     }
                 } footer: {
                     Text(authorized
-                         ? tr("المواقع الإباحية محجوبة في الجوال كله.", "Adult sites are blocked on the whole phone.")
-                         : !ProtectionSetup.available ? tr("خطوة واحدة من إعدادات الآيفون نفسه، مجانية.", "One step in the iPhone's own settings, free.")
-                         : tr("يحجب المواقع الإباحية في الجوال كله. يطلب الآيفون موافقتك مرة واحدة.", "Blocks adult sites on the whole phone. iPhone asks for your permission once."))
+                         ? tr("المواقع الإباحية محجوبة في الجهاز كله.", "Adult sites are blocked on the whole device.")
+                         : !ProtectionSetup.available ? tr("خطوة واحدة من إعدادات الجهاز نفسه، مجانية.", "One step in the iPhone's own settings, free.")
+                         : tr("يحجب المواقع الإباحية في الجهاز كله. يطلب الجهاز موافقتك مرة واحدة.", "Blocks adult sites on the whole device. your device asks for your permission once."))
                 }
                 }
 
@@ -296,7 +296,8 @@ struct HomeView: View {
                     .id(gridVersion)
                 } header: {
                     HStack {
-                        Text(tr("التطبيقات", "Apps")).font(.title3.bold()).foregroundStyle(.primary)
+                        // الآيباد يعرض «التطبيقات» عنوانًا كبيرًا للصفحة: لا نكرره
+                        if hSize != .regular { Text(tr("التطبيقات", "Apps")).font(.title3.bold()).foregroundStyle(.primary) }
                         Spacer()
                         // طمأنة للمستخدم الجديد: الحماية شغالة داخل حصن
                         if !AppGroup.defaults.bool(forKey: "hisnOff") {
@@ -329,7 +330,7 @@ struct HomeView: View {
                     }))
                     if childMode && !authorized {
                         NavigationLink { ScreenTimeGuideView() } label: {
-                            Label(tr("خطوة مهمة: قيود المحتوى في الآيفون", "Important: iPhone content restrictions"), systemImage: "exclamationmark.shield")
+                            Label(tr("خطوة مهمة: قيود المحتوى في الجهاز", "Important: iPhone content restrictions"), systemImage: "exclamationmark.shield")
                                 .foregroundStyle(.orange)
                         }
                     }
@@ -435,8 +436,8 @@ struct HomeView: View {
     static func authMessage(_ error: Error) -> String {
         let text = error.localizedDescription.lowercased()
         if text.contains("one application") || text.contains("only one") {
-            return tr("تطبيق آخر على هذا الجوال يستخدم أدوات «مدة استخدام الجهاز» (مثل تطبيق رقابة أبوية). Apple تسمح بتطبيق واحد فقط. أوقفه أو احذفيه، ثم اضغط «فعّل الحماية» مرة أخرى.",
-                      "Another app on this phone is using Screen Time tools (like a parental-control app). Apple allows only one. Turn it off or delete it, then tap “Turn on protection” again.")
+            return tr("تطبيق آخر على هذا الجهاز يستخدم أدوات «مدة استخدام الجهاز» (مثل تطبيق رقابة أبوية). Apple تسمح بتطبيق واحد فقط. أوقفه أو احذفه، ثم اضغط «فعّل الحماية» مرة أخرى.",
+                      "Another app on this device is using Screen Time tools (like a parental-control app). Apple allows only one. Turn it off or delete it, then tap “Turn on protection” again.")
         }
         return tr("لم تتم الموافقة. حاول مرة أخرى.", "Permission wasn't given. Please try again.")
     }

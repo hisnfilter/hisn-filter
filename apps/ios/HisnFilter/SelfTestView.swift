@@ -13,7 +13,7 @@ struct SelfTestView: View {
                 case .running:
                     HStack { ProgressView(); Text(tr("جارٍ الفحص… (أول مرة قد تأخذ دقيقة)", "Checking… (the first time can take a minute)")) }
                 case .done(let ok):
-                    Label(ok ? tr("الحماية تعمل على هذا الجوال", "Protection works on this phone") : tr("في الحماية مشكلة", "Something is wrong"),
+                    Label(ok ? tr("الحماية تعمل على هذا الجهاز", "Protection works on this device") : tr("في الحماية مشكلة", "Something is wrong"),
                           systemImage: ok ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                         .font(.headline).foregroundStyle(ok ? Color.brand : .orange)
                 }
@@ -68,7 +68,7 @@ final class SelfTestModel: ObservableObject {
     /** المحرك الأصلي (كود الآيفون): نفس الصور، والقرار من سياسة الصفحة نفسها. */
     private func runNative(_ web: WKWebView) async {
         guard let det = NativeDetector.shared else {
-            rows.append("✗ " + tr("محرك الآيفون لم يعمل", "iPhone engine failed to start"))
+            rows.append("✗ " + tr("محرك الجهاز لم يعمل", "iPhone engine failed to start"))
             return
         }
         let expect: [(String, String, String)] = [("woman", "blur", "show"), ("man", "show", "show"), ("landscape", "show", "show"), ("belly", "cover", "cover")]

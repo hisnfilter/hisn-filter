@@ -13,7 +13,7 @@ struct TourView: View {
     private var cards: [Card] {
         [
             Card(icon: "person.2.fill",
-                 title: tr("من يستخدم الجوال؟", "Who uses this phone?"),
+                 title: tr("من يستخدم الجهاز؟", "Who uses this device?"),
                  lines: [tr("اختر من الزر أعلى الشاشة: رجل أو امرأة. الحماية تتغيّر حسب اختيارك.", "Pick from the button at the top: man or woman. Protection adapts to your choice."),
                          tr("«وضع الطفل» مفتاح واحد يشغّل كل حمايات الطفل معًا.", "“Child mode” is one switch that turns on every child protection at once.")]),
             Card(icon: "square.grid.2x2.fill",
@@ -23,15 +23,15 @@ struct TourView: View {
             Card(icon: "video.badge.checkmark",
                  title: tr("تعديلات الفيديو", "Video edits"),
                  lines: [tr("وصول سريع من البطاقة البنفسجية: يحذف الموسيقى من أي مقطع ويبقي الكلام، ويحفظه في الصور.", "Quick access from the purple card: removes music from any video, keeps the speech, saves it to Photos."),
-                         tr("كل المعالجة على جهازك، بلا إنترنت.", "All processing happens on your phone, offline.")]),
+                         tr("كل المعالجة على جهازك، بلا إنترنت.", "All processing happens on your device, offline.")]),
             Card(icon: "lock.shield.fill",
                  title: tr("القفل والإعدادات", "Lock & settings"),
                  lines: [tr("ضع رمز قفل من الإعدادات: أي تخفيف للحماية يطلب الرمز.", "Set a lock code in Settings: relaxing any protection asks for the code."),
                          tr("«التطبيقات المقفلة» تقفل التطبيقات الأصلية (إنستغرام، نتفلكس…) حتى لا تُفتح إلا بالرمز.", "“Locked apps” locks the native apps (Instagram, Netflix…) so they open only with the code.")]),
             Card(icon: "iphone.and.arrow.forward",
                  title: tr("خارج حصن", "Outside Hisn"),
-                 lines: [tr("«فعّل الحماية»: يحجب المواقع الإباحية في الجوال كله (سفاري وكروم وأي تطبيق). يطلب الآيفون موافقتك مرة واحدة.", "“Turn on protection” blocks adult sites on the whole phone (Safari, Chrome, any app). iPhone asks once."),
-                         tr("«الحماية في Safari»: تفلتر الصور والمقاطع داخل سفاري نفسه. خطوتان في إعدادات الآيفون، مرة واحدة.", "“Protection in Safari” filters images and videos inside Safari itself. Two steps in iPhone Settings, once."),
+                 lines: [tr("«فعّل الحماية»: يحجب المواقع الإباحية في الجهاز كله (سفاري وكروم وأي تطبيق). يطلب الجهاز موافقتك مرة واحدة.", "“Turn on protection” blocks adult sites on the whole device (Safari, Chrome, any app). your device asks once."),
+                         tr("«الحماية في Safari»: تفلتر الصور والمقاطع داخل سفاري نفسه. خطوتان في إعدادات الجهاز، مرة واحدة.", "“Protection in Safari” filters images and videos inside Safari itself. Two steps in Settings, once."),
                          tr("يمكن فعلهما لاحقًا من الإعدادات.", "Both can be done later from Settings.")],
                  setup: true),
         ]
@@ -60,9 +60,9 @@ struct TourView: View {
                         if c.setup {
                             VStack(spacing: 10) {
                                 if authorized {
-                                    Label(tr("الحماية تعمل في الجوال كله", "Protection is on for the whole phone"), systemImage: "checkmark.seal.fill").foregroundStyle(Color.brand)
+                                    Label(tr("الحماية تعمل في الجهاز كله", "Protection is on for the whole device"), systemImage: "checkmark.seal.fill").foregroundStyle(Color.brand)
                                 } else if !ProtectionSetup.available {
-                                    Text(tr("لحجب المواقع خارج حصن: «قيود المحتوى» في إعدادات الآيفون (الشرح في الإعدادات).", "To block sites outside Hisn: Content Restrictions in iPhone Settings (guide in Settings)."))
+                                    Text(tr("لحجب المواقع خارج حصن: «قيود المحتوى» في إعدادات الجهاز (الشرح في الإعدادات).", "To block sites outside Hisn: Content Restrictions in Settings (guide in Settings)."))
                                         .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                                 } else {
                                     Button { Task { authError = await ProtectionSetup.authorize(); authorized = ProtectionSetup.authorized } } label: {

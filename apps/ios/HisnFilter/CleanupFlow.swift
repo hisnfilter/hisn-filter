@@ -179,7 +179,7 @@ enum CleanupCatalog {
     }
     static let categories: [C] = [
         C(id: "all", title: tr("الكل", "Everything"), sub: tr("بداية نظيفة تمامًا", "A completely fresh start"), ready: true),
-        C(id: "songs", title: tr("الأغاني والموسيقى", "Songs and music"), sub: tr("نقرأ اسم صوت كل منشور: الأغنية تُزال، والصوت الأصلي والأناشيد والقرآن تبقى", "We read each post's sound name: songs go; original audio, nasheeds and Quran stay"), ready: false),
+        C(id: "songs", title: tr("الأغاني والموسيقى", "Songs and music"), sub: tr("نفتح كل منشور ونقرأ اسم صوته: الأغنية تُزال، والصوت الأصلي والأناشيد والقرآن تبقى. أبطأ من غيره (نحو ١٠ منشورات في الدقيقة)", "We open each post and read its sound name: songs go; original audio, nasheeds and Quran stay. Slower than the rest (about 10 posts a minute)"), ready: false),
         C(id: "nudity", title: tr("محتوى غير لائق", "Inappropriate content"), sub: tr("عُري أو إيحاء", "Nudity or suggestive"), ready: false),
         C(id: "women", title: tr("مقاطع فيها نساء", "Clips showing women"), sub: tr("مناسب لحسابات الرجال", "Suited to men's accounts"), ready: false),
         C(id: "occult", title: tr("سحر وأبراج ورعب", "Magic, horoscopes and horror"), sub: nil, ready: false),
@@ -446,6 +446,14 @@ struct CleanupPlanView: View {
                 Text(tr("كيف تحب نكملها؟", "How would you like to do it?"))
             } footer: {
                 Text(tr("لماذا على مراحل؟ المنصّات توقف الحساب مؤقتًا إذا كثرت الإزالة دفعة واحدة.", "Why in stages? Platforms temporarily restrict accounts that remove too much at once."))
+            }
+            if draft.categories.contains("songs") {
+                Section {
+                    Label {
+                        Text(tr("فرز الأغاني يفتح كل منشور ليقرأ اسم صوته، فيأخذ وقتًا أطول (نحو ١٠ منشورات في الدقيقة). يناسبه وضع الليل إن كانت إعجاباتك كثيرة.", "Sorting songs opens each post to read its sound name, so it takes longer (about 10 posts a minute). Night mode suits it if you have many likes."))
+                    } icon: { Image(systemName: "music.note").foregroundStyle(Color.brand) }
+                    .font(.footnote)
+                }
             }
             Section {
                 Label {

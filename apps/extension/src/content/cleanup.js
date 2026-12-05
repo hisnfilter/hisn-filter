@@ -230,6 +230,7 @@ async function exitSelectMode() {
     const c = findButton(T.cancel); if (c) { click(c); await waitFor(() => !findAll(T.checkbox).length, 4000); }
 }
 let openDiag = 0;
+const openTries = new Map();
 /** يفتح المنشور ويقرأ اسم صوته ثم يرجع: { href, label, audio } أو null إن لم يُفتح */
 async function openAndRead(el) {
     const before = location.href;
@@ -306,7 +307,16 @@ async function igLikesFiltered({ batch, dryRun, cats }) {
             if (v === "wait") continue;
             let why = v !== "no" ? reasonOf(t.im, imgCats) : "", href = "";
             if (songs && v !== "yes") {
-                const r = await openAndRead(t.el);
+                // بعد الرجوع من منشور تُبنى الشبكة من جديد: نبحث عن بلاطته الحالية باسم الصورة
+                let cur = normalTiles().find((x) => imgFile(x.im.currentSrc || x.im.src) === f);
+                for (let i = 0; i < 6 && !cur; i++) { window.scrollBy(0, innerHeight); await jitter(500); cur = normalTiles().find((x) => imgFile(x.im.currentSrc || x.im.src) === f); }
+                if (!cur) continue; // لم نجدها الآن: تبقى لجولة لاحقة
+                cur.el.scrollIntoView?.({ block: "center" }); await sleep(150);
+                const t0 = Date.now();
+                const r = await openAndRead(cur.el);
+                if (openDiag < 6) diagMenu(`open took ${Date.now() - t0}ms`);
+                // لم يُفتح المنشور: نعيد المحاولة في جولة لاحقة (مرتين) قبل أن نضعه في «راجعها بنفسك»
+                if (!r) { const k = (openTries.get(f) || 0) + 1; openTries.set(f, k); if (k < 3) continue; }
                 href = r?.href || "";
                 const sv = judgeSongLabel(r);
                 if (sv === "yes" || (sv === "maybe" && v === "no")) { v = sv; why = "song"; }

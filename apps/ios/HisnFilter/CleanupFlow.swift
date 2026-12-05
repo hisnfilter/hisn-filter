@@ -167,18 +167,19 @@ enum CleanupCatalog {
     static func permanent(_ k: String) -> Bool { k == "comments" || k == "posts" }
     struct C: Identifiable { let id: String; let title: String; let sub: String?; let ready: Bool }
     /// فئات يفرزها المحرك الآن (من حكم فلتر حصن على صورة العنصر)
-    static func sortable(_ id: String, platform: String) -> Bool { platform == "instagram" && ["nudity", "women", "occult"].contains(id) }
+    static func sortable(_ id: String, platform: String) -> Bool { platform == "instagram" && ["songs", "nudity", "women", "occult"].contains(id) }
     static func reasonName(_ r: String) -> String {
         switch r {
         case "nudity": return tr("قد يكون غير لائق", "May be inappropriate")
         case "women": return tr("قد تظهر فيه امرأة", "May show a woman")
         case "occult": return tr("قد يكون سحرًا أو رعبًا", "May be magic or horror")
+        case "song": return tr("لم نعرف اسم صوته", "Couldn't read its sound")
         default: return tr("لم نتأكد", "Not sure")
         }
     }
     static let categories: [C] = [
         C(id: "all", title: tr("الكل", "Everything"), sub: tr("بداية نظيفة تمامًا", "A completely fresh start"), ready: true),
-        C(id: "songs", title: tr("الأغاني والموسيقى", "Songs and music"), sub: tr("نقرأ اسم الصوت أولًا، ونستمع فقط عند الشك", "We read the sound name first and listen only when unsure"), ready: false),
+        C(id: "songs", title: tr("الأغاني والموسيقى", "Songs and music"), sub: tr("نقرأ اسم صوت كل منشور: الأغنية تُزال، والصوت الأصلي والأناشيد والقرآن تبقى", "We read each post's sound name: songs go; original audio, nasheeds and Quran stay"), ready: false),
         C(id: "nudity", title: tr("محتوى غير لائق", "Inappropriate content"), sub: tr("عُري أو إيحاء", "Nudity or suggestive"), ready: false),
         C(id: "women", title: tr("مقاطع فيها نساء", "Clips showing women"), sub: tr("مناسب لحسابات الرجال", "Suited to men's accounts"), ready: false),
         C(id: "occult", title: tr("سحر وأبراج ورعب", "Magic, horoscopes and horror"), sub: nil, ready: false),

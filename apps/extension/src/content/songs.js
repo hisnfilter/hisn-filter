@@ -12,7 +12,7 @@ const LABELS = [
     '[data-e2e*="music"]', '[data-e2e*="sound"]', '[data-e2e*="audio"]', '[class*="Music"]', '[class*="music"]',
     '[class*="SoundTitle"]', '[class*="soundTitle"]', '[class*="AudioTitle"]', '[aria-label*="sound"]', '[aria-label*="music"]',
 ].join(",");
-const ORIGINAL = /original\s*(sound|audio)|الصوت الأصلي|صوت أصلي|الصوت الاصلي|son original|sonido original|orijinal ses|audio original/i;
+const ORIGINAL = /original\s*(sound|audio)|الصوت الأصلي|صوت أصلي|الصوت الاصلي|son original|som original|sonido original|orijinal ses|audio original|suara asli|originalton/i;
 /** أصوات ليست أغاني وإن حملت اسمًا: قرآن وتلاوة وأناشيد وأدعية وأذكار ورقية ومحاضرات وأصوات طبيعية */
 const NOT_SONG = /قر[آا]ن|تلاوة|تلاوه|سورة|سوره|آية|ايات|آيات|القارئ|الشيخ|نشيد|أنشودة|انشودة|أناشيد|اناشيد|دعاء|أدعية|ادعية|أذكار|اذكار|ذكر|رقية|رقيه|تكبيرات|تلبية|خطبة|محاضرة|درس|موعظة|حديث|صلاة|أذان|اذان|قران|quran|qur'?an|koran|surah|sura|ayah|recit|tilawa|nasheed|nashid|anasheed|dua|adhkar|azkar|ruqya|takbir|khutba|lecture|sermon|hadith|adhan|azan|nature|rain|waves|birds|wind|white noise|asmr|podcast|بودكاست|مطر|أمواج|طيور|طبيعة|muatherat|مؤثرات|الله|اللهم|ربي|ربك|يا رب|سبح|سبحان|الحمد|استغفر|لا إله|لا اله|محمد|رسول|النبي|صلوا|صل على|الجنة|إسلام|اسلام|إيمان|ايمان|توبة|مكة|المدينة|الكعبة|عمرة|حج|رمضان|عيد|allah|muhammad|prophet|nabi|rasul|salam alayk|salawat|islam|deen|jannah|subhan|alhamdulillah|astaghfir|la ilaha|ramadan|eid|makkah|madinah|kaaba|umrah|hajj/i;
 /** أسماء أصوات قال المستخدم إنها ليست أغاني (تُحفظ على هذا الجهاز) */

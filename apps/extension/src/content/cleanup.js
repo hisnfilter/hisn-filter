@@ -1,3 +1,4 @@
+import { isSongLabel } from "./songs.js";
 // «تنظيف الحساب» (في التطبيق فقط): يضغط أزرار الموقع نيابةً عن المستخدم في حسابه هو — إلغاء إعجابات
 // وإزالة إعادات نشر — بدفعات مع استراحة حتى لا يوقفه الموقع مؤقتًا. لا كلمات سر، ولا شيء يُرسل خارج الجهاز.
 // الأزرار تُعرف بنصوصها (عدة لغات) لا بأسمائها الداخلية التي تتغير. أي زر لم يُعثر عليه → توقف ورسالة واضحة.
@@ -186,6 +187,51 @@ function reasonOf(img, cats) {
     return "unsure";
 }
 
+
+// ===== فرز الأغاني: نقرأ اسم صوت المنشور من صفحته (بلا فتحها على الشاشة ولا تحليل صوت) =====
+// المنشور بأغنية من مكتبة إنستغرام يحمل music_info (اسم الأغنية والفنان)؛ «الصوت الأصلي» يحمل original_sound_info.
+const songCache = new Map();
+let songDiag = 0;
+function pickStr(html, key) {
+    const m = html.match(new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.){1,160})"'));
+    if (!m) return "";
+    try { return JSON.parse('"' + m[1] + '"'); } catch { return m[1]; }
+}
+/** { kind: "song" | "original" | "none" | "unknown", title } */
+export function songMetaFromHtml(html) {
+    if (!html || html.length < 2000) return { kind: "unknown", title: "" };
+    const hasMusic = /"music_info"\s*:\s*\{/.test(html) || /"music_asset_info"\s*:\s*\{/.test(html);
+    const hasOriginal = /"original_sound_info"\s*:\s*\{/.test(html);
+    if (hasMusic) {
+        const title = pickStr(html, "song_name") || pickStr(html, "title");
+        const artist = pickStr(html, "display_artist");
+        return { kind: "song", title: [title, artist].filter(Boolean).join(" — ") };
+    }
+    if (hasOriginal) return { kind: "original", title: pickStr(html, "original_audio_title") };
+    // صفحة منشور كاملة بلا أي معلومات صوت: صورة أو مقطع بلا موسيقى مضافة
+    if (/"media_type"\s*:\s*\d/.test(html) || /"product_type"\s*:/.test(html)) return { kind: "none", title: "" };
+    return { kind: "unknown", title: "" };
+}
+async function songMeta(href) {
+    if (!href) return { kind: "unknown", title: "" };
+    if (songCache.has(href)) return songCache.get(href);
+    let r = { kind: "unknown", title: "" };
+    try {
+        const res = await fetch(href, { credentials: "include" });
+        const html = res.ok ? await res.text() : "";
+        r = songMetaFromHtml(html);
+        if (songDiag++ < 4) diagMenu(`song probe ${res.status} len=${html.length} kind=${r.kind} title=${(r.title || "").slice(0, 40)} music=${/"music_info"/.test(html) ? 1 : 0} orig=${/"original_sound_info"/.test(html) ? 1 : 0}`);
+    } catch (e) { if (songDiag++ < 4) diagMenu("song probe error " + String(e?.message || e).slice(0, 60)); }
+    songCache.set(href, r);
+    return r;
+}
+/** حكم الأغنية: أغنية مسماة ← yes؛ صوت أصلي أو بلا صوت ← no؛ تعذّر الحكم ← maybe */
+export function judgeSong(meta) {
+    if (meta.kind === "song") return isSongLabel(meta.title || "song") ? "yes" : "no";
+    if (meta.kind === "original" || meta.kind === "none") return "no";
+    return "maybe";
+}
+
 async function igLikesFiltered({ batch, dryRun, cats }) {
     const PAGE = "/your_activity/interactions/likes/";
     if (!location.pathname.startsWith(PAGE)) { location.href = "https://www.instagram.com" + PAGE; return "navigating"; }
@@ -209,16 +255,24 @@ async function igLikesFiltered({ batch, dryRun, cats }) {
         boxes = boxes.slice(0, 60);
         // ننتظر أحكام الصور (حتى ١٠ ثوانٍ)، ونمرّر كل بلاطة للشاشة حتى يفحصها حصن
         for (const b of boxes) { tileOf(b)?.scrollIntoView?.({ block: "center" }); await sleep(60); }
-        await waitFor(() => boxes.every((b) => judgeForCleanup(tileOf(b)?.querySelector("img"), cats) !== "wait"), 10000, 400);
+        const imgOnly = cats.filter((c) => c !== "songs");
+        if (imgOnly.length) await waitFor(() => boxes.every((b) => judgeForCleanup(tileOf(b)?.querySelector("img"), imgOnly) !== "wait"), 10000, 400);
         const pick = [], review = [];
         for (const b of boxes) {
             const t = tileOf(b); const im = t?.querySelector("img");
             const href = t?.querySelector("a[href]")?.href || ""; const id = href || im?.src;
-            const v = judgeForCleanup(im, cats);
+            const imgCats = cats.filter((c) => c !== "songs");
+            let v = imgCats.length ? judgeForCleanup(im, imgCats) : "no";
             if (v === "wait") continue; // لم يُحكم بعد: يبقى لجولة لاحقة
+            let why = v !== "no" ? reasonOf(im, imgCats) : "";
+            if (cats.includes("songs") && v !== "yes") {
+                const sv = judgeSong(await songMeta(href));
+                if (sv === "yes" || (sv === "maybe" && v === "no")) { v = sv; why = "song"; }
+                await sleep(150);
+            }
             seen.add(id);
             if (v === "yes") pick.push(b);
-            else if (v === "maybe") review.push({ id, href, src: im?.currentSrc || im?.src || "", reason: reasonOf(im, cats) });
+            else if (v === "maybe") review.push({ id, href, src: im?.currentSrc || im?.src || "", reason: why || "unsure" });
         }
         saveSeen(seen);
         {   // تشخيص الجولة: توزيع الأحكام وعينة من حالات الصور ونسبها

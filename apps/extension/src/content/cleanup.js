@@ -160,16 +160,21 @@ function scoresOf(img) {
 export function judgeForCleanup(img, cats) {
     const st = img?.getAttribute?.("data-hisn");
     if (!st || st === "pending") return "wait";
-    const sc = scoresOf(img) || { w: 0, s: 0, k: 0 };
-    const hidden = st === "blur" || st === "cover";
-    let best = "no";
+    const rs = img.dataset?.hisnReason || "";
+    const sc = scoresOf(img);
+    let best = "no", needScene = false;
     const up = (v) => { if (v === "yes" || (v === "maybe" && best === "no")) best = v; };
-    if (cats.includes("nudity")) up(sc.s >= 55 || (hidden && img.dataset.hisnReason === "title") ? "yes" : sc.s >= 25 ? "maybe" : "no");
-    if (cats.includes("women")) up(sc.w >= 60 ? "yes" : sc.w >= 30 ? "maybe" : "no");
-    if (cats.includes("occult")) up(sc.k >= 60 ? "yes" : sc.k >= 30 ? "maybe" : "no");
+    // ١) سبب التغطية نفسه (أدق من النسب)
+    // ٢) نسب المشهد — وإن لم تجهز بعد (نموذج المشهد يحمّل متأخرًا) ننتظر بدل أن نحكم «لا»
+    const byScene = (key, yes, maybe) => { if (!sc) { needScene = true; return; } up(sc[key] >= yes ? "yes" : sc[key] >= maybe ? "maybe" : "no"); };
+    if (cats.includes("nudity")) { if (["sexual", "nudity", "scene-sexual", "title"].includes(rs)) up("yes"); else byScene("s", 55, 25); }
+    if (cats.includes("women")) { if (st === "partial" || rs === "woman" || rs === "scene-woman") up("yes"); else if (rs === "uncertain-person") up("maybe"); else byScene("w", 60, 30); }
+    if (cats.includes("occult")) { if (rs === "scary") up("yes"); else byScene("k", 60, 30); }
     if (st === "error") up("maybe");
+    if (best === "no" && needScene) return "wait";
     return best;
 }
+
 function postReview(items) {
     try { globalThis.webkit?.messageHandlers?.hisn?.postMessage({ type: "hisn:cleanup-review", platform: state.platform, kind: state.kind, items })?.catch?.(() => {}); } catch { /* */ }
 }
@@ -193,6 +198,12 @@ async function igLikesFiltered({ batch, dryRun, cats }) {
         // مربعات لم نحكم عليها بعد
         const fresh = () => findAll(T.checkbox).filter((b) => { const t = tileOf(b); const id = t?.querySelector("a[href]")?.href || t?.querySelector("img")?.src; return id && !seen.has(id); });
         let boxes = fresh();
+        if (!boxes.length && !seen.size) {
+            // تشخيص: لماذا لم نجد بلاطة العنصر حول مربع التحديد
+            const b0 = findAll(T.checkbox)[0]; let el = b0; const parts = [];
+            for (let i = 0; i < 10 && el; i++) { el = el.parentElement; if (!el) break; const r = el.getBoundingClientRect(); const im = el.querySelector("img"); const bg = [...el.querySelectorAll("div")].some((d) => /url\(/.test(d.style?.backgroundImage || "")); parts.push(`${el.tagName}${el.getAttribute("role") ? "[" + el.getAttribute("role") + "]" : ""} ${Math.round(r.width)}x${Math.round(r.height)} img=${im ? Math.round(im.getBoundingClientRect().width) : "-"} a=${el.querySelector("a[href]") ? 1 : 0} bg=${bg ? 1 : 0}`); }
+            parts.forEach((p, i) => diagMenu("tile" + i + ": " + p));
+        }
         for (let i = 0; i < 8 && !boxes.length; i++) { window.scrollBy(0, innerHeight * 2); await jitter(900); boxes = fresh(); }
         if (!boxes.length) { post("finished", { note: "no-more" }); running = false; return "done"; }
         boxes = boxes.slice(0, 60);
@@ -203,12 +214,17 @@ async function igLikesFiltered({ batch, dryRun, cats }) {
         for (const b of boxes) {
             const t = tileOf(b); const im = t?.querySelector("img");
             const href = t?.querySelector("a[href]")?.href || ""; const id = href || im?.src;
-            seen.add(id);
             const v = judgeForCleanup(im, cats);
+            if (v === "wait") continue; // لم يُحكم بعد: يبقى لجولة لاحقة
+            seen.add(id);
             if (v === "yes") pick.push(b);
-            else if (v === "maybe" || v === "wait") review.push({ id, href, src: im?.currentSrc || im?.src || "", reason: reasonOf(im, cats) });
+            else if (v === "maybe") review.push({ id, href, src: im?.currentSrc || im?.src || "", reason: reasonOf(im, cats) });
         }
         saveSeen(seen);
+        {   // تشخيص الجولة: توزيع الأحكام وعينة من حالات الصور ونسبها
+            const st = boxes.map((b) => { const im = tileOf(b)?.querySelector("img"); return (im?.getAttribute("data-hisn") || "none") + ":" + (im?.dataset?.hisnScene || "-"); });
+            diagMenu(`round boxes=${boxes.length} yes=${pick.length} maybe=${review.length} sample=${st.slice(0, 8).join(",")}`);
+        }
         if (review.length) postReview(review);
         if (!pick.length) { if (++idle > 20) { post("finished", { note: "no-match" }); running = false; return "done"; } continue; }
         idle = 0;
@@ -445,7 +461,7 @@ async function fbActivity(o, kind) {
             return gone ? true : "not-removed";
         }, inPage: true });
 }
-function diagMenu(t) { try { globalThis.webkit?.messageHandlers?.hisn?.postMessage({ type: "hisn:log", text: "cleanup menu: " + t.slice(0, 180) })?.catch?.(() => {}); } catch { /* */ } }
+function diagMenu(t) { try { globalThis.webkit?.messageHandlers?.hisn?.postMessage({ type: "hisn:log", text: "cleanup menu: " + t.slice(0, 900) })?.catch?.(() => {}); } catch { /* */ } }
 
 export function installCleanup() {
     if (!globalThis.webkit?.messageHandlers?.hisn) return;

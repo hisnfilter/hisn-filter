@@ -862,6 +862,8 @@ enum DebugShots {
             d.mode = "night"
             await shot("night", NavigationStack { CleanupNightView(draft: d, startExisting: false) })
             await shot("dim", CleanupNightDim())
+            await shot("hub", NavigationStack { CleanupIntroView() })
+            await shot("review", NavigationStack { CleanupReviewView { } })
             HisnLog.write("shots: done \(tag)")
             return
         }

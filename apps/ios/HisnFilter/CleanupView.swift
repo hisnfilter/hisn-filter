@@ -73,7 +73,7 @@ final class CleanupState: ObservableObject {
     func endSession(_ web: WKWebView?, as p: String) {
         web?.evaluateJavaScript("globalThis.__hisnCleanupStop && globalThis.__hisnCleanupStop()", in: nil, in: .defaultClient) { _ in }
         phase = p
-        if var plan = CleanupPlan.current { if !night { plan.countSession() } else { plan.sessions += 1; plan.lastSession = Date() }; plan.removed = baseRemoved + done; CleanupPlan.current = plan; plan.scheduleReminders() }
+        if task?.dryRun != true, var plan = CleanupPlan.current { if !night { plan.countSession() } else { plan.sessions += 1; plan.lastSession = Date() }; plan.removed = baseRemoved + done; CleanupPlan.current = plan; plan.scheduleReminders() }
         endKeepAwake()
         HisnLog.write("cleanup: session end \(p) done=\(done)")
     }
@@ -114,14 +114,18 @@ final class CleanupState: ObservableObject {
         done = m["done"] as? Int ?? done
         batchDone = m["batchDone"] as? Int ?? batchDone
         note = m["note"] as? String ?? ""
-        if var plan = CleanupPlan.current, task != nil { plan.removed = baseRemoved + done; CleanupPlan.current = plan }
+        // التجربة الجافة (تحديد بلا إزالة) لا تغيّر أرقام الخطة ولا تنهيها: لا نكتب رقمًا لم يحدث
+        let real = task?.dryRun != true
+        if real, var plan = CleanupPlan.current, task != nil { plan.removed = baseRemoved + done; CleanupPlan.current = plan }
         if st == "paused" {
             pausedAt = Date()
             if CleanupPlan.current == nil { scheduleReminder() }
             else if !night { endSession(nil, as: "session-done") }
         }
         // انتهاء إزالة عناصر «راجعها بنفسك» لا يعني انتهاء الخطة
-        if st == "finished", task?.kind == "unlike-urls" {
+        if st == "finished", !real {
+            endKeepAwake()
+        } else if st == "finished", task?.kind == "unlike-urls" {
             if var plan = CleanupPlan.current { plan.removed = baseRemoved + done; CleanupPlan.current = plan }
             endKeepAwake()
         } else if st == "finished", CleanupPlan.current != nil {

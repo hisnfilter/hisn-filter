@@ -766,10 +766,12 @@ enum DebugOpen {
         // جلسة من خطة «تنظيف الحساب» للاختبار: -hisnPlanSession "instagram|likes|30" (العدد = حد الدفعة)
         if let i = args.firstIndex(of: "-hisnPlanSession"), i + 1 < args.count {
             let p = args[i + 1].split(separator: "|").map(String.init)
+            // الصيغة: platform|kind|batch|categories(بفواصل)|dry
             var plan = CleanupPlan.current ?? CleanupPlan(platform: p.first ?? "instagram", kinds: [p.count > 1 ? p[1] : "likes"], categories: ["all"], mode: "daily")
             plan.lastSession = nil
+            if p.count > 3, !p[3].isEmpty { plan.categories = p[3].split(separator: ",").map(String.init) }
             CleanupPlan.current = plan
-            CleanupState.shared.startSession(plan, batch: p.count > 2 ? Int(p[2]) ?? 30 : 30)
+            CleanupState.shared.startSession(plan, batch: p.count > 2 ? Int(p[2]) ?? 30 : 30, dryRun: p.count > 4 && p[4] == "dry")
         }
         // مفاتيح منطقية عامة: -hisnSet key=on|off (للاختبار: youtubeChildRegular، allowedSitesOnly، hisnOff…)
         AppGroup.defaults.set(false, forKey: "hisnOff")

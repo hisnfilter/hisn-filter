@@ -34,10 +34,10 @@ final class CleanupState: ObservableObject {
     func stopAll() { phase = "stopped"; task = nil; endKeepAwake() }
 
     /// بدء جلسة من خطة «تنظيف الحساب»: الأنواع بالترتيب، ومدة الجلسة أو وضع الليل
-    func startSession(_ plan: CleanupPlan, batch: Int = 200) {
+    func startSession(_ plan: CleanupPlan, batch: Int = 200, dryRun: Bool = false) {
         guard let first = plan.kinds.first else { return }
         let user = plan.platform == "tiktok" ? HisnSettings.ttUsername : HisnSettings.igUsername
-        start(.init(platform: plan.platform, kind: first, batch: batch, username: user, dryRun: false, categories: plan.categories))
+        start(.init(platform: plan.platform, kind: first, batch: batch, username: user, dryRun: dryRun, categories: plan.categories))
         queue = Array(plan.kinds.dropFirst())
         baseRemoved = plan.removed
         night = plan.mode == "night"

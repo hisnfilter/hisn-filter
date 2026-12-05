@@ -352,6 +352,7 @@ struct ProtectedBrowserView: View {
         }
         switch cleanup.phase {
         case "paused": return tr("سنذكّرك بإشعار؛ أو تابع الآن", "We'll remind you; or continue now")
+        case "error" where cleanup.note == "songs-unavailable": return tr("تعذّرت قراءة أسماء الأصوات الآن — جرّب لاحقًا أو اختر فئات أخرى", "Couldn't read sound names right now — try later or pick other kinds")
         case "error": return tr("ربما تغيّرت الصفحة — أبلغنا", "The page may have changed — tell us")
         case "finished": return tr("لم يبقَ شيء في هذه القائمة", "Nothing left in this list")
         default: return tr("أبقِ الصفحة مفتوحة", "Keep the page open")

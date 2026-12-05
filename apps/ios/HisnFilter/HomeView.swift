@@ -763,6 +763,7 @@ enum DebugOpen {
             let p = args[i + 1].split(separator: "|", omittingEmptySubsequences: false).map(String.init)
             CleanupState.shared.start(.init(platform: p.count > 4 && !p[4].isEmpty ? p[4] : "instagram", kind: p.first ?? "likes", batch: p.count > 2 ? Int(p[2]) ?? 20 : 20, username: p.count > 3 && !p[3].isEmpty ? p[3] : HisnSettings.igUsername, dryRun: p.count > 1 && p[1] == "dry"))
         }
+        if args.contains("-hisnResetPlan") { CleanupPlan.current?.cancelReminders(); CleanupPlan.current = nil }
         // جلسة من خطة «تنظيف الحساب» للاختبار: -hisnPlanSession "instagram|likes|30" (العدد = حد الدفعة)
         if let i = args.firstIndex(of: "-hisnPlanSession"), i + 1 < args.count {
             let p = args[i + 1].split(separator: "|").map(String.init)

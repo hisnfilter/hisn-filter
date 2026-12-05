@@ -232,6 +232,43 @@ export function judgeSong(meta) {
     return "maybe";
 }
 
+
+// ===== قائمة إعجاباتي من واجهة إنستغرام نفسها (نفس ما تطلبه الصفحة): اسم الصوت ورمز المنشور لكل صورة =====
+// البلاطات في وضع التحديد بلا روابط؛ نطابقها بالواجهة عبر اسم ملف الصورة (ثابت بين المقاسات).
+export const imgFile = (src) => { try { return new URL(src, location.href).pathname.split("/").pop() || ""; } catch { return ""; } };
+let likedMap = null, likedNext = "", likedOk = null, likedPages = 0;
+async function loadLiked(pages = 2) {
+    if (likedOk === false || likedPages >= 40) return;
+    likedMap ||= new Map();
+    for (let p = 0; p < pages; p++) {
+        let res, j;
+        try {
+            res = await fetch("/api/v1/feed/liked/" + (likedNext ? "?max_id=" + encodeURIComponent(likedNext) : ""), { credentials: "include", headers: { "X-IG-App-ID": "936619743392459", "X-Requested-With": "XMLHttpRequest" } });
+            j = res.ok ? await res.json() : null;
+        } catch (e) { j = null; }
+        likedPages++;
+        if (!j || !Array.isArray(j.items)) { if (likedOk === null) likedOk = false; diagMenu(`liked api ${res?.status || "err"} items=${j?.items?.length ?? "-"}`); return; }
+        for (const it of j.items) {
+            const m = it.media || it;
+            const cand = m.image_versions2?.candidates?.[0]?.url || m.carousel_media?.[0]?.image_versions2?.candidates?.[0]?.url || "";
+            const mi = m.clips_metadata?.music_info?.music_asset_info || m.music_metadata?.music_info?.music_asset_info;
+            const os = m.clips_metadata?.original_sound_info;
+            const meta = { kind: mi ? "song" : os ? "original" : "none", title: mi ? [mi.title, mi.display_artist].filter(Boolean).join(" — ") : (os?.original_audio_title || ""), code: m.code || "" };
+            const f = imgFile(cand); if (f) likedMap.set(f, meta);
+        }
+        if (likedOk === null) diagMenu(`liked api ok items=${j.items.length} songs=${[...likedMap.values()].filter((x) => x.kind === "song").length}`);
+        likedOk = true;
+        likedNext = j.next_max_id || "";
+        if (!j.more_available || !likedNext) { likedPages = 99; return; }
+    }
+}
+async function likedMeta(file) {
+    if (!file) return { kind: "unknown", title: "" };
+    if (!likedMap?.has(file)) await loadLiked(2);
+    for (let i = 0; i < 3 && likedOk && !likedMap.has(file) && likedPages < 40; i++) await loadLiked(2);
+    return likedMap?.get(file) || { kind: "unknown", title: "" };
+}
+
 async function igLikesFiltered({ batch, dryRun, cats }) {
     const PAGE = "/your_activity/interactions/likes/";
     if (!location.pathname.startsWith(PAGE)) { location.href = "https://www.instagram.com" + PAGE; return "navigating"; }
@@ -242,7 +279,7 @@ async function igLikesFiltered({ batch, dryRun, cats }) {
         if (sel) { click(sel); await waitFor(() => findAll(T.checkbox).length, 6000); }
         if (!findAll(T.checkbox).length) { post("finished", { note: "no-more" }); running = false; return "done"; }
         // مربعات لم نحكم عليها بعد
-        const fresh = () => findAll(T.checkbox).filter((b) => { const t = tileOf(b); const id = t?.querySelector("a[href]")?.href || t?.querySelector("img")?.src; return id && !seen.has(id); });
+        const fresh = () => findAll(T.checkbox).filter((b) => { const im = tileOf(b)?.querySelector("img"); const id = imgFile(im?.currentSrc || im?.src || ""); return id && !seen.has(id); });
         let boxes = fresh();
         if (!boxes.length && !seen.size) {
             // تشخيص: لماذا لم نجد بلاطة العنصر حول مربع التحديد
@@ -260,19 +297,23 @@ async function igLikesFiltered({ batch, dryRun, cats }) {
         const pick = [], review = [];
         for (const b of boxes) {
             const t = tileOf(b); const im = t?.querySelector("img");
-            const href = t?.querySelector("a[href]")?.href || ""; const id = href || im?.src;
+            const file = imgFile(im?.currentSrc || im?.src || "");
+            const href = t?.querySelector("a[href]")?.href || ""; const id = file || href;
+            if (!id) continue;
             const imgCats = cats.filter((c) => c !== "songs");
             let v = imgCats.length ? judgeForCleanup(im, imgCats) : "no";
             if (v === "wait") continue; // لم يُحكم بعد: يبقى لجولة لاحقة
             let why = v !== "no" ? reasonOf(im, imgCats) : "";
+            let meta = null;
             if (cats.includes("songs") && v !== "yes") {
-                const sv = judgeSong(await songMeta(href));
+                meta = await likedMeta(file);
+                if (likedOk === false) { post("error", { note: "songs-unavailable" }); running = false; return "error"; }
+                const sv = judgeSong(meta);
                 if (sv === "yes" || (sv === "maybe" && v === "no")) { v = sv; why = "song"; }
-                await sleep(150);
             }
             seen.add(id);
             if (v === "yes") pick.push(b);
-            else if (v === "maybe") review.push({ id, href, src: im?.currentSrc || im?.src || "", reason: why || "unsure" });
+            else if (v === "maybe") review.push({ id, href: href || (meta?.code ? `https://www.instagram.com/p/${meta.code}/` : ""), src: im?.currentSrc || im?.src || "", reason: why || "unsure" });
         }
         saveSeen(seen);
         {   // تشخيص الجولة: توزيع الأحكام وعينة من حالات الصور ونسبها
@@ -305,6 +346,43 @@ async function igLikesFiltered({ batch, dryRun, cats }) {
     }
     if (stop) { post("stopped"); running = false; return "stopped"; }
     post("paused", { note: "batch" }); running = false; return "paused";
+}
+
+
+// ===== «راجعها بنفسك» ← إزالة ما اختاره المستخدم: نحدد بلاطاته في صفحة الإعجابات (بمطابقة اسم ملف الصورة) ثم «Unlike» =====
+async function igUnlikeKeys({ keys, batch }) {
+    const PAGE = "/your_activity/interactions/likes/";
+    if (!location.pathname.startsWith(PAGE)) { location.href = "https://www.instagram.com" + PAGE; return "navigating"; }
+    const want = new Set(keys || []);
+    const done = new Set();
+    let misses = 0;
+    while (running && !stop && want.size > done.size && state.batchDone < batch) {
+        const sel = findButton(T.select);
+        if (sel) { click(sel); await waitFor(() => findAll(T.checkbox).length, 6000); }
+        let picked = 0;
+        for (let pass = 0; pass < 25 && picked < 100; pass++) {
+            for (const b of findAll(T.checkbox)) {
+                const im = tileOf(b)?.querySelector("img"); const f = imgFile(im?.currentSrc || im?.src || "");
+                if (f && want.has(f) && !done.has(f)) { click(b); done.add(f); picked++; await sleep(90); }
+            }
+            if (want.size === done.size) break;
+            const before = findAll(T.checkbox).length;
+            window.scrollBy(0, innerHeight * 2); await jitter(900);
+            if (findAll(T.checkbox).length === before && ++misses > 3) break;
+        }
+        if (!picked) break;
+        const n = selectedCount(); if (!n) { fail("select-failed"); return "error"; }
+        const un = findButton(T.unlike); if (!un) { fail("no-unlike-button"); return "error"; }
+        click(un);
+        const confirm = await waitFor(() => { const w = T.unlike.map(norm); const bs = [...document.querySelectorAll('button, [role="button"]')].filter((x) => x !== un && visible(x) && w.includes(norm(x.textContent)) && !/\(\d+\)/.test(x.textContent || "")); return bs.length ? bs[bs.length - 1] : null; }, 6000);
+        if (!confirm) { fail("no-confirm-dialog"); return "error"; }
+        click(confirm);
+        if (!await waitFor(() => selectedCount() === 0 && !confirmOpen(), 20000, 400)) { fail("unlike-not-applied"); return "error"; }
+        state.done += n; state.batchDone += n; post("progress", { note: "review" });
+        await jitter(2000);
+    }
+    if (stop) { post("stopped"); running = false; return "stopped"; }
+    post("finished", { note: done.size < want.size ? "review-partial" : "review-done", missing: want.size - done.size }); running = false; return "done";
 }
 
 // ===== «راجعها بنفسك» ← المستخدم اختار الإزالة: نفتح كل منشور ونلغي إعجابه بزر القلب =====
@@ -528,7 +606,7 @@ export function installCleanup() {
         // فئات محددة (لا «الكل»): الفرز مدعوم لإعجابات إنستغرام فقط؛ غيرها يُتخطّى بأمان بدل إزالة كل شيء
         const cats = Array.isArray(opts.categories) && opts.categories.length && !opts.categories.includes("all") ? opts.categories : null;
         try {
-            if (state.kind === "unlike-urls" && state.platform === "instagram") return await igUnlikeUrls({ urls: opts.urls || [], batch });
+            if (state.kind === "unlike-urls" && state.platform === "instagram") return await igUnlikeKeys({ keys: opts.urls || [], batch });
             if (cats && state.platform === "instagram" && state.kind === "likes") return await igLikesFiltered({ batch, dryRun: !!opts.dryRun, cats });
             if (cats) { post("finished", { note: "filter-unsupported" }); running = false; return "skipped"; }
             if (state.platform === "instagram" && state.kind === "likes") return await igLikes({ batch, dryRun: !!opts.dryRun });

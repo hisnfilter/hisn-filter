@@ -92,7 +92,7 @@ final class CleanupState: ObservableObject {
     /// المستخدم اختار إزالة عناصر من «راجعها بنفسك»: جلسة تفتح كل منشور وتلغي إعجابه
     func startReviewRemoval(_ items: [CleanupPlan.ReviewItem]) {
         guard let first = items.first else { return }
-        start(.init(platform: first.platform, kind: "unlike-urls", batch: min(200, items.count), username: "", dryRun: false, urls: items.map(\.href).filter { !$0.isEmpty }))
+        start(.init(platform: first.platform, kind: "unlike-urls", batch: min(200, items.count), username: "", dryRun: false, urls: items.map(\.id)))
         if let plan = CleanupPlan.current { baseRemoved = plan.removed }
         deadline = Date().addingTimeInterval(6 * 60)
         UIApplication.shared.isIdleTimerDisabled = true

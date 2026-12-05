@@ -190,8 +190,6 @@ function reasonOf(img, cats) {
 
 // ===== فرز الأغاني: نقرأ اسم صوت المنشور من صفحته (بلا فتحها على الشاشة ولا تحليل صوت) =====
 // المنشور بأغنية من مكتبة إنستغرام يحمل music_info (اسم الأغنية والفنان)؛ «الصوت الأصلي» يحمل original_sound_info.
-const songCache = new Map();
-let songDiag = 0;
 function pickStr(html, key) {
     const m = html.match(new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.){1,160})"'));
     if (!m) return "";
@@ -212,19 +210,6 @@ export function songMetaFromHtml(html) {
     if (/"media_type"\s*:\s*\d/.test(html) || /"product_type"\s*:/.test(html)) return { kind: "none", title: "" };
     return { kind: "unknown", title: "" };
 }
-async function songMeta(href) {
-    if (!href) return { kind: "unknown", title: "" };
-    if (songCache.has(href)) return songCache.get(href);
-    let r = { kind: "unknown", title: "" };
-    try {
-        const res = await fetch(href, { credentials: "include" });
-        const html = res.ok ? await res.text() : "";
-        r = songMetaFromHtml(html);
-        if (songDiag++ < 4) diagMenu(`song probe ${res.status} len=${html.length} kind=${r.kind} title=${(r.title || "").slice(0, 40)} music=${/"music_info"/.test(html) ? 1 : 0} orig=${/"original_sound_info"/.test(html) ? 1 : 0}`);
-    } catch (e) { if (songDiag++ < 4) diagMenu("song probe error " + String(e?.message || e).slice(0, 60)); }
-    songCache.set(href, r);
-    return r;
-}
 /** حكم الأغنية: أغنية مسماة ← yes؛ صوت أصلي أو بلا صوت ← no؛ تعذّر الحكم ← maybe */
 export function judgeSong(meta) {
     if (meta.kind === "song") return isSongLabel(meta.title || "song") ? "yes" : "no";
@@ -233,121 +218,117 @@ export function judgeSong(meta) {
 }
 
 
-// ===== قائمة إعجاباتي من واجهة إنستغرام نفسها (نفس ما تطلبه الصفحة): اسم الصوت ورمز المنشور لكل صورة =====
-// البلاطات في وضع التحديد بلا روابط؛ نطابقها بالواجهة عبر اسم ملف الصورة (ثابت بين المقاسات).
+// مفتاح العنصر: اسم ملف صورته (ثابت بين المقاسات؛ البلاطات بلا روابط)
 export const imgFile = (src) => { try { return new URL(src, location.href).pathname.split("/").pop() || ""; } catch { return ""; } };
-let likedMap = null, likedNext = "", likedOk = null, likedPages = 0;
-async function loadLiked(pages = 2) {
-    if (likedOk === false || likedPages >= 40) return;
-    likedMap ||= new Map();
-    for (let p = 0; p < pages; p++) {
-        let res, j;
-        try {
-            res = await fetch("/api/v1/feed/liked/" + (likedNext ? "?max_id=" + encodeURIComponent(likedNext) : ""), { credentials: "include", headers: { "X-IG-App-ID": "936619743392459", "X-Requested-With": "XMLHttpRequest" } });
-            j = res.ok ? await res.json() : null;
-        } catch (e) { j = null; }
-        likedPages++;
-        if (!j || !Array.isArray(j.items)) { if (likedOk === null) likedOk = false; diagMenu(`liked api ${res?.status || "err"} items=${j?.items?.length ?? "-"}`); return; }
-        for (const it of j.items) {
-            const m = it.media || it;
-            const cand = m.image_versions2?.candidates?.[0]?.url || m.carousel_media?.[0]?.image_versions2?.candidates?.[0]?.url || "";
-            const mi = m.clips_metadata?.music_info?.music_asset_info || m.music_metadata?.music_info?.music_asset_info;
-            const os = m.clips_metadata?.original_sound_info;
-            const meta = { kind: mi ? "song" : os ? "original" : "none", title: mi ? [mi.title, mi.display_artist].filter(Boolean).join(" — ") : (os?.original_audio_title || ""), code: m.code || "" };
-            const f = imgFile(cand); if (f) likedMap.set(f, meta);
-        }
-        if (likedOk === null) diagMenu(`liked api ok items=${j.items.length} songs=${[...likedMap.values()].filter((x) => x.kind === "song").length}`);
-        likedOk = true;
-        likedNext = j.next_max_id || "";
-        if (!j.more_available || !likedNext) { likedPages = 99; return; }
-    }
+
+/** بلاطات صفحة الإعجابات في الوضع العادي (كل بلاطة زر فيه صورة) */
+function normalTiles() {
+    return [...document.querySelectorAll("img")].filter((im) => im.getBoundingClientRect().width >= 50 && visible(im)).map((im) => ({ im, el: im.closest('[role="button"]') })).filter((t) => t.el);
 }
-async function likedMeta(file) {
-    if (!file) return { kind: "unknown", title: "" };
-    if (!likedMap?.has(file)) await loadLiked(2);
-    for (let i = 0; i < 3 && likedOk && !likedMap.has(file) && likedPages < 40; i++) await loadLiked(2);
-    return likedMap?.get(file) || { kind: "unknown", title: "" };
+async function exitSelectMode() {
+    if (!findAll(T.checkbox).length) return;
+    const c = findButton(T.cancel); if (c) { click(c); await waitFor(() => !findAll(T.checkbox).length, 4000); }
+}
+let openDiag = 0;
+/** يفتح المنشور ويقرأ اسم صوته ثم يرجع: { href, label, audio } أو null إن لم يُفتح */
+async function openAndRead(el) {
+    const before = location.href;
+    click(el);
+    const opened = await waitFor(() => location.href !== before || document.querySelector('[role="dialog"] article, [role="dialog"] video'), 6000, 200);
+    if (!opened) { if (openDiag++ < 2) diagMenu("open: nothing opened"); return null; }
+    await waitFor(() => document.querySelector('a[href*="/audio/"], a[href*="/music/"], [role="dialog"] header, article header'), 3500, 200);
+    await sleep(500);
+    const a = document.querySelector('[role="dialog"] a[href*="/audio/"], [role="dialog"] a[href*="/music/"]') || document.querySelector('a[href*="/reels/audio/"], a[href*="/audio/"], a[href*="/music/"]');
+    const label = (a?.textContent || "").replace(/\s+/g, " ").trim();
+    const href = /\/(p|reel|reels)\//.test(location.href) ? location.href.split("?")[0] : "";
+    if (openDiag++ < 3) diagMenu(`open: url=${location.pathname.slice(0, 40)} dialog=${document.querySelector('[role="dialog"]') ? 1 : 0} audio=${a ? 1 : 0} label=${label.slice(0, 50)}`);
+    if (location.href !== before) history.back();
+    else { const x = findButton(["Close", "إغلاق"]); if (x) click(x); else document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); }
+    await waitFor(() => location.href === before && !document.querySelector('[role="dialog"] article'), 6000, 200);
+    await sleep(400);
+    return { href, label, audio: !!a };
+}
+/** حكم الأغنية من اسم الصوت المقروء */
+export function judgeSongLabel(r) {
+    if (!r) return "maybe";
+    if (!r.audio) return "no"; // صورة بلا موسيقى، أو مقطع بلا اسم صوت
+    return isSongLabel(r.label || "") ? "yes" : "no";
+}
+/** يحدد بلاطات بأسماء ملفاتها في وضع التحديد ثم «Unlike» (أو «إلغاء» في التجربة الجافة) — يرجع العدد */
+async function selectAndUnlike(files, dryRun) {
+    const want = new Set(files); const got = new Set();
+    const sel = findButton(T.select);
+    if (sel) { click(sel); await waitFor(() => findAll(T.checkbox).length, 6000); }
+    window.scrollTo(0, 0); await sleep(500);
+    for (let pass = 0; pass < 20 && got.size < want.size; pass++) {
+        for (const b of findAll(T.checkbox)) {
+            const im = tileOf(b)?.querySelector("img"); const f = imgFile(im?.currentSrc || im?.src || "");
+            if (f && want.has(f) && !got.has(f)) { click(b); got.add(f); await sleep(90); }
+        }
+        if (got.size < want.size) { window.scrollBy(0, innerHeight * 1.5); await jitter(700); }
+    }
+    if (!got.size) { await exitSelectMode(); return 0; }
+    await jitter(600);
+    const n = selectedCount(); if (!n) { fail("select-failed"); return -1; }
+    if (dryRun) { await exitSelectMode(); return n; }
+    const un = findButton(T.unlike); if (!un) { fail("no-unlike-button"); return -1; }
+    click(un);
+    const confirm = await waitFor(() => { const w = T.unlike.map(norm); const bs = [...document.querySelectorAll('button, [role="button"]')].filter((x) => x !== un && visible(x) && w.includes(norm(x.textContent)) && !/\(\d+\)/.test(x.textContent || "")); return bs.length ? bs[bs.length - 1] : null; }, 6000);
+    if (!confirm) { fail("no-confirm-dialog"); return -1; }
+    click(confirm);
+    if (!await waitFor(() => selectedCount() === 0 && !confirmOpen(), 20000, 400)) { fail("unlike-not-applied"); return -1; }
+    return n;
 }
 
 async function igLikesFiltered({ batch, dryRun, cats }) {
     const PAGE = "/your_activity/interactions/likes/";
     if (!location.pathname.startsWith(PAGE)) { location.href = "https://www.instagram.com" + PAGE; return "navigating"; }
     const seen = seenSet();
+    const imgCats = cats.filter((c) => c !== "songs");
+    const songs = cats.includes("songs");
     let idle = 0;
+    await waitFor(() => normalTiles().length || findAll(T.checkbox).length, 8000);
     while (running && !stop && state.batchDone < batch) {
-        const sel = findButton(T.select);
-        if (sel) { click(sel); await waitFor(() => findAll(T.checkbox).length, 6000); }
-        if (!findAll(T.checkbox).length) { post("finished", { note: "no-more" }); running = false; return "done"; }
-        // مربعات لم نحكم عليها بعد
-        const fresh = () => findAll(T.checkbox).filter((b) => { const im = tileOf(b)?.querySelector("img"); const id = imgFile(im?.currentSrc || im?.src || ""); return id && !seen.has(id); });
-        let boxes = fresh();
-        if (!boxes.length && !seen.size) {
-            // تشخيص: لماذا لم نجد بلاطة العنصر حول مربع التحديد
-            const b0 = findAll(T.checkbox)[0]; let el = b0; const parts = [];
-            for (let i = 0; i < 10 && el; i++) { el = el.parentElement; if (!el) break; const r = el.getBoundingClientRect(); const im = el.querySelector("img"); const bg = [...el.querySelectorAll("div")].some((d) => /url\(/.test(d.style?.backgroundImage || "")); parts.push(`${el.tagName}${el.getAttribute("role") ? "[" + el.getAttribute("role") + "]" : ""} ${Math.round(r.width)}x${Math.round(r.height)} img=${im ? Math.round(im.getBoundingClientRect().width) : "-"} a=${el.querySelector("a[href]") ? 1 : 0} bg=${bg ? 1 : 0}`); }
-            parts.forEach((p, i) => diagMenu("tile" + i + ": " + p));
-        }
-        for (let i = 0; i < 8 && !boxes.length; i++) { window.scrollBy(0, innerHeight * 2); await jitter(900); boxes = fresh(); }
-        if (!boxes.length) { post("finished", { note: "no-more" }); running = false; return "done"; }
-        boxes = boxes.slice(0, 60);
-        // ننتظر أحكام الصور (حتى ١٠ ثوانٍ)، ونمرّر كل بلاطة للشاشة حتى يفحصها حصن
-        for (const b of boxes) { tileOf(b)?.scrollIntoView?.({ block: "center" }); await sleep(60); }
-        const imgOnly = cats.filter((c) => c !== "songs");
-        if (imgOnly.length) await waitFor(() => boxes.every((b) => judgeForCleanup(tileOf(b)?.querySelector("img"), imgOnly) !== "wait"), 10000, 400);
+        await exitSelectMode();
+        // بلاطات لم نحكم عليها بعد (نمرّر للأسفل حتى نجد)
+        const fresh = () => normalTiles().filter((t) => { const f = imgFile(t.im.currentSrc || t.im.src); return f && !seen.has(f); });
+        let tiles = fresh();
+        for (let i = 0; i < 8 && !tiles.length; i++) { window.scrollBy(0, innerHeight * 2); await jitter(900); tiles = fresh(); }
+        if (!tiles.length) { post("finished", { note: "no-more" }); running = false; return "done"; }
+        tiles = tiles.slice(0, songs ? 10 : 40);
+        for (const t of tiles) { t.el.scrollIntoView?.({ block: "center" }); await sleep(60); }
+        if (imgCats.length) await waitFor(() => tiles.every((t) => judgeForCleanup(t.im, imgCats) !== "wait"), 10000, 400);
         const pick = [], review = [];
-        for (const b of boxes) {
-            const t = tileOf(b); const im = t?.querySelector("img");
-            const file = imgFile(im?.currentSrc || im?.src || "");
-            const href = t?.querySelector("a[href]")?.href || ""; const id = file || href;
-            if (!id) continue;
-            const imgCats = cats.filter((c) => c !== "songs");
-            let v = imgCats.length ? judgeForCleanup(im, imgCats) : "no";
-            if (v === "wait") continue; // لم يُحكم بعد: يبقى لجولة لاحقة
-            let why = v !== "no" ? reasonOf(im, imgCats) : "";
-            let meta = null;
-            if (cats.includes("songs") && v !== "yes") {
-                meta = await likedMeta(file);
-                if (likedOk === false) { post("error", { note: "songs-unavailable" }); running = false; return "error"; }
-                const sv = judgeSong(meta);
+        for (const t of tiles) {
+            if (stop) break;
+            const f = imgFile(t.im.currentSrc || t.im.src);
+            let v = imgCats.length ? judgeForCleanup(t.im, imgCats) : "no";
+            if (v === "wait") continue;
+            let why = v !== "no" ? reasonOf(t.im, imgCats) : "", href = "";
+            if (songs && v !== "yes") {
+                const r = await openAndRead(t.el);
+                href = r?.href || "";
+                const sv = judgeSongLabel(r);
                 if (sv === "yes" || (sv === "maybe" && v === "no")) { v = sv; why = "song"; }
+                await jitter(500);
             }
-            seen.add(id);
-            if (v === "yes") pick.push(b);
-            else if (v === "maybe") review.push({ id, href: href || (meta?.code ? `https://www.instagram.com/p/${meta.code}/` : ""), src: im?.currentSrc || im?.src || "", reason: why || "unsure" });
+            seen.add(f);
+            if (v === "yes") pick.push(f);
+            else if (v === "maybe") review.push({ id: f, href, src: t.im.currentSrc || t.im.src || "", reason: why || "unsure" });
         }
         saveSeen(seen);
-        {   // تشخيص الجولة: توزيع الأحكام وعينة من حالات الصور ونسبها
-            const st = boxes.map((b) => { const im = tileOf(b)?.querySelector("img"); return (im?.getAttribute("data-hisn") || "none") + ":" + (im?.dataset?.hisnScene || "-"); });
-            diagMenu(`round boxes=${boxes.length} yes=${pick.length} maybe=${review.length} sample=${st.slice(0, 8).join(",")}`);
-        }
+        diagMenu(`round tiles=${tiles.length} yes=${pick.length} maybe=${review.length}`);
         if (review.length) postReview(review);
         if (!pick.length) { if (++idle > 20) { post("finished", { note: "no-match" }); running = false; return "done"; } continue; }
         idle = 0;
-        const room = Math.min(pick.length, batch - state.batchDone);
-        for (const b of pick.slice(0, room)) { if (stop) break; click(b); await sleep(90); }
-        await jitter(700);
-        const selected = selectedCount();
-        if (!selected) { fail("select-failed"); return "error"; }
-        if (dryRun) { const c = findButton(T.cancel); if (c) click(c); state.done += selected; state.batchDone += selected; post("progress", { note: "dry-run" }); await jitter(800); continue; }
-        const un = findButton(T.unlike);
-        if (!un) { fail("no-unlike-button"); return "error"; }
-        click(un);
-        const confirm = await waitFor(() => {
-            const want = T.unlike.map(norm);
-            const btns = [...document.querySelectorAll('button, [role="button"]')].filter((x) => x !== un && visible(x) && want.includes(norm(x.textContent)) && !/\(\d+\)/.test(x.textContent || ""));
-            return btns.length ? btns[btns.length - 1] : null;
-        }, 6000);
-        if (!confirm) { fail("no-confirm-dialog"); return "error"; }
-        click(confirm);
-        const ok = await waitFor(() => selectedCount() === 0 && !confirmOpen(), 20000, 400);
-        if (!ok) { fail("unlike-not-applied"); return "error"; }
-        state.done += selected; state.batchDone += selected; post("progress");
-        await jitter(2500);
+        const n = await selectAndUnlike(pick.slice(0, batch - state.batchDone), dryRun);
+        if (n < 0) return "error";
+        state.done += n; state.batchDone += n; post("progress", dryRun ? { note: "dry-run" } : {});
+        await jitter(dryRun ? 800 : 2500);
     }
     if (stop) { post("stopped"); running = false; return "stopped"; }
     post("paused", { note: "batch" }); running = false; return "paused";
 }
-
 
 // ===== «راجعها بنفسك» ← إزالة ما اختاره المستخدم: نحدد بلاطاته في صفحة الإعجابات (بمطابقة اسم ملف الصورة) ثم «Unlike» =====
 async function igUnlikeKeys({ keys, batch }) {

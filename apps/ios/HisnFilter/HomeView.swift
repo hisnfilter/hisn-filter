@@ -867,6 +867,16 @@ enum DebugShots {
             }
         }
         try? await Task.sleep(nanoseconds: 1_500_000_000)
+        // -hisnShots st…: لقطات صفحة المتجر (شاشات التطبيق فقط، بلا محتوى من مواقع أخرى)
+        if tag.hasPrefix("st") {
+            await shot("1-home", HomeView())
+            await shot("2-video", NavigationStack { CleanVideoView() })
+            await shot("3-settings", NavigationStack { SettingsView() })
+            await shot("4-screentime", NavigationStack { ScreenTimeGuideView() })
+            await shot("5-games", NavigationStack { GamesView() })
+            HisnLog.write("shots: done \(tag)")
+            return
+        }
         // -hisnShots cl…: شاشات باب تنظيف الحساب فقط
         if tag.hasPrefix("cl") {
             let d = CleanupDraft()

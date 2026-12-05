@@ -55,7 +55,9 @@
 
 مجاني بالكامل، ومفتوح المصدر.
 
-ملاحظة: حصن يفلتر ما يُفتح داخله وفي سفاري (عبر إضافته). لحماية جهاز الطفل كاملًا فعّل «قيود المحتوى» في إعدادات الآيفون — الشرح خطوة بخطوة داخل التطبيق.
+ملاحظة: حصن يفلتر ما يُفتح داخله وفي سفاري (عبر إضافته). لحماية جهاز الطفل كاملًا فعّل «قيود المحتوى» في إعدادات الجهاز — الشرح خطوة بخطوة داخل التطبيق.
+
+يعمل على الآيفون والآيباد.
 
 ## Description (English)
 Hisn Filter protects your eyes and your family from inappropriate content while browsing — using AI that runs on your own device, so nothing is ever sent anywhere.
@@ -86,7 +88,9 @@ Privacy first: no accounts, no servers, no ads, no analytics. Images are checked
 
 Completely free and open source.
 
-Note: Hisn filters what opens inside it and in Safari (via its extension). To protect a child's whole device, turn on Content Restrictions in iPhone Settings — a step-by-step guide is in the app.
+Note: Hisn filters what opens inside it and in Safari (via its extension). To protect a child's whole device, turn on Content Restrictions in Settings — a step-by-step guide is in the app.
+
+Works on iPhone and iPad.
 
 ## ما الجديد (النسخة الأولى)
 الإصدار الأول من فلتر حصن.
@@ -114,7 +118,8 @@ HOW TO TEST (no login needed):
 2. Tap any platform tile (e.g. YouTube or Google) — it opens in Hisn's protected browser (WKWebView).
 3. Images and videos are checked on-device (ONNX Runtime + Core ML models bundled in the app). Explicit or (per the user's choice) unsuitable images are blurred; tap one to see why and the options (show once / always safe).
 4. Tap the "Protected" button at the bottom to see the protection status of the current page.
-5. Settings → "Child mode" shows the stricter parental mode, review requests and the activity summary.
+5. The "Child mode" switch on the home screen shows the stricter parental mode, review requests and the activity summary.
+6. "Video edits" removes music from a saved video on-device, keeping speech.
 
 WHY THE IN-APP BROWSER: the filtering must inspect page images before they are shown, which is only possible inside our own WKWebView (and in Safari via our Safari Web Extension, included). We do not modify or redistribute third-party content; users sign in to their own accounts directly on the sites, and Hisn never sees or stores passwords.
 
@@ -129,5 +134,7 @@ Contact: <hisnfilter@gmail.com>
 ## لقطات الشاشة المطلوبة
 - آيفون 6.9 بوصة (1320×2868) — 3 إلى 10 لقطات. (أبل تصغّرها تلقائيًا لبقية المقاسات.)
 - آيباد 13 بوصة (2064×2752) — لأن التطبيق يدعم الآيباد.
-- مقترح اللقطات: (1) الرئيسية وقائمة المنصات، (2) يوتيوب قبل/بعد التغطية، (3) التغطية الجزئية، (4) نافذة «محتوى مخفي» بخياراتها، (5) «حالة الحماية هنا»، (6) وضع الطفل، (7) كتم الأغنية، (8) الخصوصية: «كل شيء على جهازك».
+- المعتمد الآن (من محاكي iPhone 18 Pro Max وiPad Pro 13، نسخة المتجر، شاشات التطبيق فقط بلا محتوى أو وجوه من مواقع أخرى):
+  1) الرئيسية  2) وضع الطفل  3) تعديلات الفيديو  4) الإعدادات (من يستخدم الجهاز + المستويات)  5) قيود المحتوى في الجهاز  6) الألعاب.
+- الملفات في الماك: `apps/ios/.bin/store-shots/`.
 - تجنّب في اللقطات أي صورة غير محتشمة حتى لو كانت مغطاة، وأي حساب أو وجه حقيقي يمكن التعرف عليه.
